@@ -1,0 +1,223 @@
+import axios from 'axios'
+import {
+  clearAdminAuthTokens,
+  clearAdminToken,
+  getAdminAuthSubject,
+  getAdminRefreshToken,
+  getAdminToken,
+  setAdminRefreshToken,
+  setAdminToken,
+} from '../lib/authTokens.js'
+
+const base = import.meta.env.VITE_API_URL || ''
+
+function parseError(error) {
+  const data = error?.response?.data
+  if (data?.message) {
+    return data.message
+  }
+  if (data?.errors && typeof data.errors === 'object') {
+    const first = Object.values(data.errors)[0]
+    if (Array.isArray(first) && first[0]) {
+      return String(first[0])
+    }
+  }
+  return error?.message || 'Request failed'
+}
+
+const http = axios.create({
+  baseURL: base,
+  headers: { Accept: 'application/json' },
+})
+
+let refreshPromise = null
+
+async function refreshAdminAccessToken() {
+  if (!refreshPromise) {
+    refreshPromise = http
+      .post('/api/auth/admin/refresh', {
+        adminId: getAdminAuthSubject(),
+        refreshToken: getAdminRefreshToken(),
+      })
+      .then((res) => {
+        const data = res.data || {}
+        if (!data.access_token || !data.refresh_token) {
+          throw new Error('Refresh response is invalid')
+        }
+        setAdminToken(data.access_token)
+        setAdminRefreshToken(data.refresh_token)
+        return data.access_token
+      })
+      .finally(() => {
+        refreshPromise = null
+      })
+  }
+  return refreshPromise
+}
+
+http.interceptors.request.use((config) => {
+  const t = getAdminToken()
+  if (t) {
+    config.headers.Authorization = `Bearer ${t}`
+  }
+  return config
+})
+
+http.interceptors.response.use(
+  (res) => res,
+  async (error) => {
+    const status = error?.response?.status
+    const original = error?.config
+    const canRefresh = Boolean(getAdminRefreshToken() && getAdminAuthSubject())
+    if (status === 401 && canRefresh && original && !original._retry && !String(original.url).includes('/api/auth/admin/refresh')) {
+      original._retry = true
+      try {
+        const nextAccess = await refreshAdminAccessToken()
+        original.headers.Authorization = `Bearer ${nextAccess}`
+        return http(original)
+      } catch {
+        clearAdminAuthTokens()
+      }
+    }
+    return Promise.reject(error)
+  },
+)
+
+export async function apiAdminLogin(email, password) {
+  try {
+    const res = await http.post('/api/auth/admin/login', { email, password })
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminMe() {
+  try {
+    const res = await http.get('/api/auth/admin/me')
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminLogout() {
+  try {
+    const res = await http.post('/api/auth/admin/logout')
+    return res.data || {}
+  } catch (error) {
+    clearAdminToken()
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiWarehouseLayout() {
+  try {
+    const res = await http.get('/api/admin/warehouse-layout')
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiCreateProduct(body) {
+  try {
+    const res = await http.post('/api/admin/products', body)
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiUpdateProduct(id, body) {
+  try {
+    const res = await http.patch(`/api/admin/products/${encodeURIComponent(id)}`, body)
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiDeleteProduct(id) {
+  try {
+    const res = await http.delete(`/api/admin/products/${encodeURIComponent(id)}`)
+    return res.data || {}
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+/**
+ * @param {{ q?: string, status?: string, page?: number, per_page?: number }} [params]
+ * @returns {Promise<{ data: unknown[], meta: { total: number, per_page: number, current_page: number, last_page: number } }>}
+ */
+export async function apiAdminOrders(params = {}) {
+  try {
+    const res = await http.get('/api/admin/orders', {
+      params: {
+        per_page: params.per_page ?? 500,
+        page: params.page ?? 1,
+        q: params.q,
+        status: params.status,
+      },
+    })
+    const body = res.data
+    if (body?.data && Array.isArray(body.data)) {
+      return {
+        data: body.data,
+        meta: body.meta || { total: 0, per_page: params.per_page ?? 500, current_page: 1, last_page: 1 },
+      }
+    }
+    return { data: [], meta: { total: 0, per_page: 500, current_page: 1, last_page: 1 } }
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminOrderStats() {
+  try {
+    const res = await http.get('/api/admin/orders/stats')
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminOrderDetail(id) {
+  try {
+    const res = await http.get(`/api/admin/orders/${encodeURIComponent(id)}`)
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminCreateOrder(body) {
+  try {
+    const res = await http.post('/api/admin/orders', body)
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+/** Returns a Blob (HTML invoice — print to PDF from the browser). */
+export async function apiAdminOrderInvoiceBlob(id) {
+  try {
+    const res = await http.get(`/api/admin/orders/${encodeURIComponent(id)}/invoice`, { responseType: 'blob' })
+    return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminClients() {
+  try {
+    const res = await http.get('/api/admin/clients')
+    return Array.isArray(res.data) ? res.data : []
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export { setAdminToken, getAdminToken, clearAdminToken }

@@ -1,0 +1,132 @@
+<?php
+
+namespace App\Http\Controllers\Api;
+
+use App\Http\Controllers\Controller;
+use App\Models\Client;
+use App\Models\ShopCart;
+use Illuminate\Http\Request;
+
+class CartController extends Controller
+{
+    public function show(Request $request)
+    {
+        $request->validate([
+            'client_id' => ['nullable', 'string'],
+            'guest_key' => ['nullable', 'string', 'max:80'],
+        ]);
+
+        $clientId = $request->query('client_id');
+        $guestKey = $request->query('guest_key');
+
+        if (! $clientId && ! $guestKey) {
+            abort(422, 'Provide client_id or guest_key');
+        }
+
+        $this->assertClientCartAccess($request, $clientId);
+
+        $cart = $this->resolveCart($clientId, $guestKey);
+
+        return [
+            'lines' => $cart?->lines ?? [],
+            'updatedAt' => $cart?->updated_at?->toIso8601String(),
+        ];
+    }
+
+    public function upsert(Request $request)
+    {
+        $validated = $request->validate([
+            'client_id' => ['nullable', 'string'],
+            'guest_key' => ['nullable', 'string', 'max:80'],
+            'lines' => ['required', 'array'],
+            'lines.*.id' => ['required', 'string'],
+            'lines.*.name' => ['required', 'string'],
+            'lines.*.sku' => ['nullable', 'string'],
+            'lines.*.image_url' => ['nullable', 'string'],
+            'lines.*.quantity' => ['required', 'integer', 'min:0'],
+            'lines.*.unitPrice' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        $clientId = $validated['client_id'] ?? null;
+        $guestKey = $validated['guest_key'] ?? null;
+
+        if (! $clientId && ! $guestKey) {
+            abort(422, 'Provide client_id or guest_key');
+        }
+
+        $this->assertClientCartAccess($request, $clientId);
+
+        if ($clientId && ! Client::find($clientId)) {
+            abort(404, 'Client not found');
+        }
+
+        $lines = array_values(array_filter($validated['lines'], fn ($l) => ($l['quantity'] ?? 0) > 0));
+
+        $cart = $this->resolveCart($clientId, $guestKey, forWrite: true);
+
+        if (! $cart) {
+            $cart = new ShopCart;
+        }
+
+        if ($clientId) {
+            $cart->client_id = $clientId;
+        }
+        if ($guestKey) {
+            $cart->guest_key = $guestKey;
+        }
+
+        $cart->lines = $lines;
+        $cart->save();
+
+        return [
+            'lines' => $cart->lines,
+            'updatedAt' => $cart->updated_at?->toIso8601String(),
+        ];
+    }
+
+    private function assertClientCartAccess(Request $request, ?string $clientId): void
+    {
+        if (! $clientId) {
+            return;
+        }
+
+        $client = $this->clientFromBearer($request);
+        if (! $client) {
+            abort(401, 'Sign in to access your saved cart');
+        }
+
+        if ((string) $client->getKey() !== $clientId) {
+            abort(403, 'You cannot access another client cart');
+        }
+    }
+
+    private function clientFromBearer(Request $request): ?Client
+    {
+        try {
+            $user = auth('api')->user();
+        } catch (\Throwable) {
+            $user = null;
+        }
+
+        return $user instanceof Client ? $user : null;
+    }
+
+    private function resolveCart(?string $clientId, ?string $guestKey, bool $forWrite = false): ?ShopCart
+    {
+        $cart = null;
+
+        if ($clientId) {
+            $cart = ShopCart::query()->where('client_id', $clientId)->first();
+        }
+
+        if (! $cart && $guestKey) {
+            $cart = ShopCart::query()->where('guest_key', $guestKey)->first();
+        }
+
+        if ($forWrite && ! $cart) {
+            return null;
+        }
+
+        return $cart;
+    }
+}
