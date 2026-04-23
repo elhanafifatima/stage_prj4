@@ -4,8 +4,7 @@ import { useClientAccount } from './ClientAccountContext.jsx'
 
 const CartContext = createContext(null)
 
-const GUEST_KEY = 'optic_cart_guest_key'
-const USER_CART_INIT_KEY = 'optic_cart_initialized_users'
+const GUEST_KEY = 'visionsecur_cart_guest_key'
 
 function getGuestKey() {
   try {
@@ -20,28 +19,10 @@ function getGuestKey() {
   }
 }
 
-function getInitializedUsers() {
-  try {
-    const raw = localStorage.getItem(USER_CART_INIT_KEY)
-    const parsed = raw ? JSON.parse(raw) : []
-    return Array.isArray(parsed) ? parsed : []
-  } catch {
-    return []
-  }
-}
-
-function markInitializedUser(userId) {
-  if (!userId) return
-  try {
-    const prev = getInitializedUsers()
-    if (!prev.includes(userId)) {
-      localStorage.setItem(USER_CART_INIT_KEY, JSON.stringify([...prev, userId]))
-    }
-  } catch {
-    /* ignore */
-  }
-}
-
+/**
+ * Guest and authenticated carts are isolated: logged-in users load/save by client_id only
+ * so browsing as a guest never overwrites the account cart on first sign-in.
+ */
 export function CartProvider({ children }) {
   const { profile } = useClientAccount()
   const [lines, setLines] = useState([])
@@ -58,35 +39,22 @@ export function CartProvider({ children }) {
     ;(async () => {
       try {
         if (clientId) {
-          const initializedUsers = getInitializedUsers()
-          const firstLogin = !initializedUsers.includes(clientId)
-          if (firstLogin) {
-            setLines([])
-            await apiPutCart({
-              client_id: clientId,
-              lines: [],
-            })
-            markInitializedUser(clientId)
+          const data = await apiGetCart({ clientId, guestKey: undefined })
+          if (cancelled) {
             return
           }
-
-          await apiPutCart({
-            client_id: clientId,
-            guest_key: guestKey,
-            lines: linesRef.current,
-          })
-        }
-        const data = await apiGetCart({ clientId: clientId || undefined, guestKey })
-        if (cancelled) {
-          return
-        }
-        if (Array.isArray(data.lines)) {
-          if (data.lines.length > 0 || linesRef.current.length === 0) {
-            setLines(data.lines)
+          setLines(Array.isArray(data.lines) ? data.lines : [])
+        } else {
+          const data = await apiGetCart({ clientId: undefined, guestKey })
+          if (cancelled) {
+            return
           }
+          setLines(Array.isArray(data.lines) ? data.lines : [])
         }
       } catch {
-        /* offline or API down */
+        if (!cancelled && !clientId) {
+          setLines([])
+        }
       } finally {
         if (!cancelled) {
           hydrated.current = true
@@ -106,11 +74,17 @@ export function CartProvider({ children }) {
     const guestKey = getGuestKey()
     const clientId = profile?.id
     const t = setTimeout(() => {
-      apiPutCart({
-        client_id: clientId || undefined,
-        guest_key: guestKey,
-        lines,
-      }).catch(() => {})
+      if (clientId) {
+        apiPutCart({
+          client_id: clientId,
+          lines,
+        }).catch(() => {})
+      } else {
+        apiPutCart({
+          guest_key: guestKey,
+          lines,
+        }).catch(() => {})
+      }
     }, 450)
     return () => clearTimeout(t)
   }, [lines, profile?.id])

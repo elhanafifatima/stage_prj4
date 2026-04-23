@@ -46,7 +46,7 @@ export default function PrecisionMonitoring({ products }) {
     <section className="border-t border-white/5 bg-black px-6 py-20 md:px-12 lg:px-16">
       <div className="mx-auto max-w-7xl">
         <div className="mb-10 flex flex-wrap items-end justify-between gap-4">
-          <h2 className="text-2xl font-black uppercase tracking-tight text-white md:text-3xl">Precision monitoring</h2>
+          <h2 className="text-2xl font-black uppercase tracking-tight text-white md:text-3xl">Surveillance &amp; sensors</h2>
           <a href="#essential" className="text-xs font-bold uppercase tracking-wider hover:underline" style={{ color: accent }}>
             View all systems &gt;
           </a>

@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom'
 import { apiCreateProduct, apiUpdateProduct } from '../api/adminApi.js'
 import { fetchProduct } from '../api/products.js'
 import { useToast } from '../context/ToastContext.jsx'
+import { humanTextError, nonNegativeIntError, positiveAmountError } from '../lib/formValidation.js'
 import { VS } from '../theme/precisionLens.js'
 
 const bg = '#000000'
@@ -22,6 +23,7 @@ export default function AdminProductEdit() {
 
   const [loading, setLoading] = useState(!isNew)
   const [saving, setSaving] = useState(false)
+  const [formErrors, setFormErrors] = useState({})
   const [form, setForm] = useState({
     sku: '',
     name: '',
@@ -120,22 +122,32 @@ export default function AdminProductEdit() {
 
   const handleSubmit = async (e) => {
     e.preventDefault()
-    if (!form.sku.trim() || !form.name.trim()) {
-      showToast('SKU and name are required.', 'error')
-      return
-    }
+    const err = {}
+    if (!form.sku.trim()) err.sku = 'SKU is required.'
+    const nErr = humanTextError(form.name, 2)
+    if (nErr || !form.name.trim()) err.name = nErr || 'Name is required.'
+    const pErr = positiveAmountError(form.price)
+    if (pErr) err.price = pErr
+    const stErr = nonNegativeIntError(form.stock_quantity, 'Stock')
+    if (stErr) err.stock_quantity = stErr
     if (!form.image_url.trim() || form.image_url.trim().toLowerCase() === 'default') {
-      showToast('A valid HTTPS image URL is required.', 'error')
-      return
-    }
-    try {
-      const u = new URL(form.image_url.trim())
-      if (u.protocol !== 'https:') {
-        showToast('Image URL must use HTTPS.', 'error')
-        return
+      err.image_url = 'Provide an HTTPS URL or /images/products local path.'
+    } else {
+      const value = form.image_url.trim()
+      if (value.startsWith('/images/products/')) {
+        const ok = /^\/images\/products\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg)$/i.test(value)
+        if (!ok) err.image_url = 'Local image path must look like /images/products/file.jpg'
+      } else {
+        try {
+          const u = new URL(value)
+          if (u.protocol !== 'https:') err.image_url = 'Image URL must use HTTPS.'
+        } catch {
+          err.image_url = 'Image URL must be a valid https URL.'
+        }
       }
-    } catch {
-      showToast('Image URL must be a valid https URL.', 'error')
+    }
+    setFormErrors(err)
+    if (Object.keys(err).length > 0) {
       return
     }
     setSaving(true)
@@ -186,13 +198,31 @@ export default function AdminProductEdit() {
               <label className={labelCls} style={{ color: muted }}>
                 SKU *
               </label>
-              <input className={inputCls} value={form.sku} onChange={(e) => set('sku', e.target.value)} required />
+              <input
+                className={inputCls}
+                value={form.sku}
+                onChange={(e) => {
+                  set('sku', e.target.value)
+                  if (formErrors.sku) setFormErrors((x) => ({ ...x, sku: undefined }))
+                }}
+                required
+              />
+              {formErrors.sku ? <p className="mt-1 text-xs text-red-400">{formErrors.sku}</p> : null}
             </div>
             <div>
               <label className={labelCls} style={{ color: muted }}>
                 Name *
               </label>
-              <input className={inputCls} value={form.name} onChange={(e) => set('name', e.target.value)} required />
+              <input
+                className={inputCls}
+                value={form.name}
+                onChange={(e) => {
+                  set('name', e.target.value)
+                  if (formErrors.name) setFormErrors((x) => ({ ...x, name: undefined }))
+                }}
+                required
+              />
+              {formErrors.name ? <p className="mt-1 text-xs text-red-400">{formErrors.name}</p> : null}
             </div>
           </div>
           <div>
@@ -210,7 +240,18 @@ export default function AdminProductEdit() {
               <label className={labelCls} style={{ color: muted }}>
                 Price *
               </label>
-              <input className={inputCls} type="number" step="0.01" min="0" value={form.price} onChange={(e) => set('price', e.target.value)} />
+              <input
+                className={inputCls}
+                type="number"
+                step="0.01"
+                min="0.01"
+                value={form.price}
+                onChange={(e) => {
+                  set('price', e.target.value)
+                  if (formErrors.price) setFormErrors((x) => ({ ...x, price: undefined }))
+                }}
+              />
+              {formErrors.price ? <p className="mt-1 text-xs text-red-400">{formErrors.price}</p> : null}
             </div>
             <div>
               <label className={labelCls} style={{ color: muted }}>
@@ -218,11 +259,15 @@ export default function AdminProductEdit() {
               </label>
               <input
                 className={inputCls}
-                type="number"
-                min="0"
+                type="text"
+                inputMode="numeric"
                 value={form.stock_quantity}
-                onChange={(e) => set('stock_quantity', e.target.value)}
+                onChange={(e) => {
+                  set('stock_quantity', e.target.value.replace(/\D/g, ''))
+                  if (formErrors.stock_quantity) setFormErrors((x) => ({ ...x, stock_quantity: undefined }))
+                }}
               />
+              {formErrors.stock_quantity ? <p className="mt-1 text-xs text-red-400">{formErrors.stock_quantity}</p> : null}
             </div>
             <div>
               <label className={labelCls} style={{ color: muted }}>
@@ -233,17 +278,21 @@ export default function AdminProductEdit() {
           </div>
           <div>
             <label className={labelCls} style={{ color: muted }}>
-              Image URL (HTTPS) *
+              Image URL (HTTPS or /images/products/...) *
             </label>
             <input
               className={inputCls}
-              type="url"
-              inputMode="url"
-              placeholder="https://…"
+              type="text"
+              inputMode="text"
+              placeholder="https://... or /images/products/camera.jpg"
               value={form.image_url}
-              onChange={(e) => set('image_url', e.target.value)}
+              onChange={(e) => {
+                set('image_url', e.target.value)
+                if (formErrors.image_url) setFormErrors((x) => ({ ...x, image_url: undefined }))
+              }}
               required
             />
+            {formErrors.image_url ? <p className="mt-1 text-xs text-red-400">{formErrors.image_url}</p> : null}
           </div>
           <div className="grid gap-4 sm:grid-cols-2">
             <div>

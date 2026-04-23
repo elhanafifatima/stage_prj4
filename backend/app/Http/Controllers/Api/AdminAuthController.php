@@ -25,7 +25,10 @@ class AdminAuthController extends Controller
             abort(403, 'This email is not authorized for admin access');
         }
 
-        $admin = AdminUser::query()->where('email', $email)->where('role', 'admin')->first();
+        $admin = AdminUser::query()
+            ->where('email', $email)
+            ->whereIn('role', ['admin', 'super_admin'])
+            ->first();
         if (! $admin) {
             $defaultEmail = strtolower((string) config('optic.default_admin_email', ''));
             $defaultPassword = (string) config('optic.default_admin_password', '');

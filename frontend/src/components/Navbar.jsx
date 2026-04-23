@@ -43,6 +43,12 @@ export default function Navbar() {
       </Link>
       <nav className="flex items-center gap-6 text-white/90">
         <Link
+          to="/"
+          className="text-xs font-medium uppercase tracking-widest text-[#00e5ff]/80 hover:text-[#00e5ff]"
+        >
+          Home
+        </Link>
+        <Link
           to="/about"
           className="text-xs font-medium uppercase tracking-widest text-[#00e5ff]/80 hover:text-[#00e5ff]"
         >
@@ -52,7 +58,7 @@ export default function Navbar() {
           to="/support"
           className="text-xs font-medium uppercase tracking-widest text-[#00e5ff]/80 hover:text-[#00e5ff]"
         >
-          Support
+          Customer support
         </Link>
         <Link
           to="/catalog"
@@ -63,7 +69,7 @@ export default function Navbar() {
         <button type="button" className="transition hover:text-[#00e5ff]" aria-label="Search">
           <IconSearch />
         </button>
-        <Link to="/cart" className="relative transition hover:text-[#00e5ff]" aria-label="Cart">
+        <Link to="/cart" className="relative transition hover:text-[#00e5ff]" aria-label="Shopping cart">
           <IconCart />
           {count > 0 ? (
             <span className="absolute -right-2 -top-2 flex h-4 min-w-4 items-center justify-center rounded-full bg-[#00e5ff] px-1 text-[10px] font-bold text-black">
@@ -71,7 +77,7 @@ export default function Navbar() {
             </span>
           ) : null}
         </Link>
-        <Link to="/login" className="transition hover:text-[#00e5ff]" aria-label="Sign in">
+        <Link to="/login" className="transition hover:text-[#00e5ff]" aria-label="Account / sign in">
           <IconUser />
         </Link>
       </nav>

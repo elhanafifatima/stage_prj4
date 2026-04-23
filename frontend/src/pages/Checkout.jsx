@@ -4,6 +4,13 @@ import ProductImage from '../components/ProductImage.jsx'
 import { useCart } from '../context/CartContext.jsx'
 import { useClientAccount } from '../context/ClientAccountContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
+import {
+  cardNumberError,
+  cvcError,
+  digitsOnly,
+  expiryError,
+  humanTextError,
+} from '../lib/formValidation.js'
 import { PL } from '../theme/precisionLens.js'
 
 const bg = '#0B0B0B'
@@ -119,6 +126,7 @@ export default function Checkout() {
   const [cardNumber, setCardNumber] = useState('')
   const [expiry, setExpiry] = useState('')
   const [cvc, setCvc] = useState('')
+  const [fieldErrors, setFieldErrors] = useState({})
 
   const subtotal = useMemo(() => lines.reduce((s, l) => s + l.unitPrice * l.quantity, 0), [lines])
   const shipping = delivery === 'express' ? 24.99 : 0
@@ -139,12 +147,28 @@ export default function Checkout() {
 
   const handleComplete = async (e) => {
     e.preventDefault()
-    if (!fullName.trim() || !email.trim() || !street.trim() || !city.trim() || !zip.trim()) {
-      showToast('Please complete shipping details.', 'error')
-      return
+    const nextErrors = {}
+    const fnErr = humanTextError(fullName, 2)
+    if (fnErr || !fullName.trim()) nextErrors.fullName = fnErr || 'Full name is required.'
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      nextErrors.email = 'Enter a valid email address.'
     }
-    if (!cardName.trim() || cardNumber.replace(/\s/g, '').length < 12 || !expiry.trim() || cvc.length < 3) {
-      showToast('Please complete card details or use a valid test number.', 'error')
+    const stErr = humanTextError(street, 2)
+    if (stErr || !street.trim()) nextErrors.street = stErr || 'Street address is required.'
+    const cityErr = humanTextError(city, 2)
+    if (cityErr || !city.trim()) nextErrors.city = cityErr || 'City is required.'
+    if (!zip.trim()) nextErrors.zip = 'Postal code is required.'
+    const cnErr = humanTextError(cardName, 2)
+    if (cnErr || !cardName.trim()) nextErrors.cardName = cnErr || 'Cardholder name is required.'
+    const cardDigits = digitsOnly(cardNumber)
+    const numErr = cardNumberError(cardDigits)
+    if (numErr) nextErrors.cardNumber = numErr
+    const exErr = expiryError(expiry)
+    if (exErr) nextErrors.expiry = exErr
+    const cvErr = cvcError(cvc)
+    if (cvErr) nextErrors.cvc = cvErr
+    setFieldErrors(nextErrors)
+    if (Object.keys(nextErrors).length > 0) {
       return
     }
     try {
@@ -175,7 +199,9 @@ export default function Checkout() {
       showToast('Order placed — thank you.', 'success')
       navigate('/catalog')
     } catch (err) {
-      showToast(err?.message || 'Could not place order.', 'error')
+      const msg = err?.message || 'Could not place order.'
+      showToast(msg, 'error')
+      setFieldErrors((prev) => ({ ...prev, form: msg }))
     }
   }
 
@@ -232,6 +258,9 @@ export default function Checkout() {
       </div>
 
       <form onSubmit={handleComplete} className="mx-auto max-w-6xl px-6 py-10 md:px-10 md:py-12">
+        {fieldErrors.form ? (
+          <p className="mb-6 rounded-lg border border-red-500/40 bg-red-950/30 px-4 py-3 text-sm text-red-300">{fieldErrors.form}</p>
+        ) : null}
         <div className="grid gap-10 lg:grid-cols-12 lg:gap-12">
           <div className="space-y-10 lg:col-span-7 xl:col-span-8">
             <section>
@@ -247,12 +276,16 @@ export default function Checkout() {
                   <input
                     type="text"
                     value={fullName}
-                    onChange={(e) => setFullName(e.target.value)}
+                    onChange={(e) => {
+                      setFullName(e.target.value)
+                      if (fieldErrors.fullName) setFieldErrors((x) => ({ ...x, fullName: undefined }))
+                    }}
                     className={inputCls}
                     style={{ backgroundColor: '#141414' }}
                     placeholder="Alex Rivera"
                     autoComplete="name"
                   />
+                  {fieldErrors.fullName ? <p className="mt-1 text-xs text-red-400">{fieldErrors.fullName}</p> : null}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-2">
                   <div>
@@ -262,12 +295,16 @@ export default function Checkout() {
                     <input
                       type="email"
                       value={email}
-                      onChange={(e) => setEmail(e.target.value)}
+                      onChange={(e) => {
+                        setEmail(e.target.value)
+                        if (fieldErrors.email) setFieldErrors((x) => ({ ...x, email: undefined }))
+                      }}
                       className={inputCls}
                       style={{ backgroundColor: '#141414' }}
                       placeholder="alex@studio.com"
                       autoComplete="email"
                     />
+                    {fieldErrors.email ? <p className="mt-1 text-xs text-red-400">{fieldErrors.email}</p> : null}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: muted }}>
@@ -290,12 +327,16 @@ export default function Checkout() {
                   <input
                     type="text"
                     value={street}
-                    onChange={(e) => setStreet(e.target.value)}
+                    onChange={(e) => {
+                      setStreet(e.target.value)
+                      if (fieldErrors.street) setFieldErrors((x) => ({ ...x, street: undefined }))
+                    }}
                     className={inputCls}
                     style={{ backgroundColor: '#141414' }}
                     placeholder="123 Cinema Row"
                     autoComplete="street-address"
                   />
+                  {fieldErrors.street ? <p className="mt-1 text-xs text-red-400">{fieldErrors.street}</p> : null}
                 </div>
                 <div className="grid gap-4 sm:grid-cols-3">
                   <div>
@@ -305,12 +346,16 @@ export default function Checkout() {
                     <input
                       type="text"
                       value={city}
-                      onChange={(e) => setCity(e.target.value)}
+                      onChange={(e) => {
+                        setCity(e.target.value)
+                        if (fieldErrors.city) setFieldErrors((x) => ({ ...x, city: undefined }))
+                      }}
                       className={inputCls}
                       style={{ backgroundColor: '#141414' }}
                       placeholder="Paris"
                       autoComplete="address-level2"
                     />
+                    {fieldErrors.city ? <p className="mt-1 text-xs text-red-400">{fieldErrors.city}</p> : null}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: muted }}>
@@ -318,13 +363,18 @@ export default function Checkout() {
                     </label>
                     <input
                       type="text"
+                      inputMode="numeric"
                       value={zip}
-                      onChange={(e) => setZip(e.target.value)}
+                      onChange={(e) => {
+                        setZip(e.target.value)
+                        if (fieldErrors.zip) setFieldErrors((x) => ({ ...x, zip: undefined }))
+                      }}
                       className={inputCls}
                       style={{ backgroundColor: '#141414' }}
                       placeholder="75001"
                       autoComplete="postal-code"
                     />
+                    {fieldErrors.zip ? <p className="mt-1 text-xs text-red-400">{fieldErrors.zip}</p> : null}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: muted }}>
@@ -447,12 +497,16 @@ export default function Checkout() {
                   <input
                     type="text"
                     value={cardName}
-                    onChange={(e) => setCardName(e.target.value)}
+                    onChange={(e) => {
+                      setCardName(e.target.value)
+                      if (fieldErrors.cardName) setFieldErrors((x) => ({ ...x, cardName: undefined }))
+                    }}
                     className={inputCls}
                     style={{ backgroundColor: '#141414' }}
                     placeholder="Name on card"
                     autoComplete="cc-name"
                   />
+                  {fieldErrors.cardName ? <p className="mt-1 text-xs text-red-400">{fieldErrors.cardName}</p> : null}
                 </div>
                 <div className="relative">
                   <label className={labelCls} style={{ color: muted }}>
@@ -462,12 +516,17 @@ export default function Checkout() {
                     type="text"
                     inputMode="numeric"
                     value={cardNumber}
-                    onChange={(e) => setCardNumber(e.target.value)}
+                    onChange={(e) => {
+                      const v = e.target.value.replace(/[^\d\s]/g, '')
+                      setCardNumber(v)
+                      if (fieldErrors.cardNumber) setFieldErrors((x) => ({ ...x, cardNumber: undefined }))
+                    }}
                     className={`${inputCls} pr-11`}
                     style={{ backgroundColor: '#141414' }}
                     placeholder="4242 4242 4242 4242"
                     autoComplete="cc-number"
                   />
+                  {fieldErrors.cardNumber ? <p className="mt-1 text-xs text-red-400">{fieldErrors.cardNumber}</p> : null}
                   <span className="pointer-events-none absolute bottom-2.5 right-3">
                     <IconCardBrand />
                   </span>
@@ -480,12 +539,16 @@ export default function Checkout() {
                     <input
                       type="text"
                       value={expiry}
-                      onChange={(e) => setExpiry(e.target.value)}
+                      onChange={(e) => {
+                        setExpiry(e.target.value)
+                        if (fieldErrors.expiry) setFieldErrors((x) => ({ ...x, expiry: undefined }))
+                      }}
                       className={inputCls}
                       style={{ backgroundColor: '#141414' }}
                       placeholder="MM / YY"
                       autoComplete="cc-exp"
                     />
+                    {fieldErrors.expiry ? <p className="mt-1 text-xs text-red-400">{fieldErrors.expiry}</p> : null}
                   </div>
                   <div>
                     <label className={labelCls} style={{ color: muted }}>
@@ -495,12 +558,16 @@ export default function Checkout() {
                       type="text"
                       inputMode="numeric"
                       value={cvc}
-                      onChange={(e) => setCvc(e.target.value)}
+                      onChange={(e) => {
+                        setCvc(digitsOnly(e.target.value, 4))
+                        if (fieldErrors.cvc) setFieldErrors((x) => ({ ...x, cvc: undefined }))
+                      }}
                       className={inputCls}
                       style={{ backgroundColor: '#141414' }}
                       placeholder="123"
                       autoComplete="cc-csc"
                     />
+                    {fieldErrors.cvc ? <p className="mt-1 text-xs text-red-400">{fieldErrors.cvc}</p> : null}
                   </div>
                 </div>
               </div>

@@ -77,7 +77,7 @@ final class ProductImageKeywordMapper
     {
         $all = $this->searchQueries($product);
 
-        return $all[0] ?? 'professional optics electronics equipment product';
+        return $all[0] ?? 'professional security camera electronics product';
     }
 
     /**
@@ -87,9 +87,11 @@ final class ProductImageKeywordMapper
      */
     public function searchQueries(Product $product): array
     {
-        $catalog = strtolower((string) ($product->catalog_category ?? ''));
-        $nameSlug = $this->slugifyProductName($product->name ?? '');
-        $sku = $this->slugifySku($product->sku ?? '');
+        $catalog = strtolower(ProductDocumentFields::catalogCategory($product));
+        $name = ProductDocumentFields::name($product);
+        $nameSlug = $this->slugifyProductName($name);
+        $sku = $this->slugifySku(ProductDocumentFields::sku($product));
+        $categoryLabel = strtolower(trim(ProductDocumentFields::category($product)));
 
         $queries = [];
 
@@ -114,18 +116,27 @@ final class ProductImageKeywordMapper
             $queries[] = $base;
         }
 
-        $fromName = $this->queryFromName($product->name ?? '');
+        $fromName = $this->queryFromName($name !== '' ? $name : null);
         if ($fromName !== null) {
             $queries[] = $nameSlug !== '' ? $fromName.' '.$nameSlug : $fromName;
         }
 
-        $category = strtolower(trim((string) ($product->category ?? '')));
-        if ($category !== '') {
-            $queries[] = $category.' professional product photography'.($nameSlug !== '' ? ' '.$nameSlug : '');
+        if ($categoryLabel !== '') {
+            if (str_contains($categoryLabel, 'electronic')) {
+                $queries[] = 'consumer electronics gadget technology desk'.($nameSlug !== '' ? ' '.$nameSlug : '');
+                $queries[] = 'electronic device product photography studio'.($nameSlug !== '' ? ' '.$nameSlug : '');
+            }
+            if (str_contains($categoryLabel, 'computer') || str_contains($categoryLabel, 'comput')) {
+                $queries[] = 'computer hardware peripherals desk setup'.($nameSlug !== '' ? ' '.$nameSlug : '');
+            }
+            $queries[] = 'surveillance camera electronics utility '.$categoryLabel.($nameSlug !== '' ? ' '.$nameSlug : '');
+            $queries[] = 'professional video camera electronics '.$categoryLabel.($nameSlug !== '' ? ' '.$nameSlug : '');
         }
 
         if ($queries === []) {
-            $queries[] = 'professional optics electronics equipment'.($nameSlug !== '' ? ' '.$nameSlug : '');
+            foreach ($this->defaultCameraElectronicsQueries($nameSlug) as $q) {
+                $queries[] = $q;
+            }
         }
 
         $out = [];
@@ -137,6 +148,25 @@ final class ProductImageKeywordMapper
         }
 
         return $out;
+    }
+
+    /**
+     * Stock search phrases biased toward cameras + electronic utilities (not fashion/books/etc.).
+     *
+     * @return list<string>
+     */
+    private function defaultCameraElectronicsQueries(string $nameSlug): array
+    {
+        $suffix = $nameSlug !== '' ? ' '.$nameSlug : '';
+
+        return [
+            'professional ip security camera poe surveillance'.$suffix,
+            'cctv dome bullet camera outdoor'.$suffix,
+            'mirrorless dslr video camera body'.$suffix,
+            'cinema camera rig broadcast equipment'.$suffix,
+            'electronics workstation gadgets desk'.$suffix,
+            'network ethernet switch router office tech'.$suffix,
+        ];
     }
 
     private function slugifyProductName(string $name): string

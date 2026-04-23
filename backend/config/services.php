@@ -44,6 +44,13 @@ return [
     ],
 
     /*
+    | Flask ML chatbot (NLP + catalog orchestration). Laravel POST /api/chatbot proxies here.
+    */
+    'chatbot' => [
+        'url' => env('CHATBOT_SERVICE_URL', 'http://127.0.0.1:5000'),
+    ],
+
+    /*
     | HTTP client for image APIs and URL validation (TLS, timeouts).
     | Set IMAGE_HTTP_VERIFY_SSL=false only if PHP cannot verify certificates (e.g. missing CA bundle).
     */

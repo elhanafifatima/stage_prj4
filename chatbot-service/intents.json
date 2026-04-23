@@ -1,0 +1,77 @@
+{
+  "intents": [
+    {
+      "tag": "greeting",
+      "patterns": [
+        "hello",
+        "hi",
+        "hey",
+        "good morning",
+        "good evening",
+        "salam",
+        "i need help",
+        "can you help me"
+      ],
+      "responses": [
+        "Hello! I can help with product search, specs, prices, and full catalog browsing."
+      ]
+    },
+    {
+      "tag": "general_catalog",
+      "patterns": [
+        "show all products",
+        "list all products",
+        "show me the catalog",
+        "what products do you have",
+        "browse full catalog",
+        "display all items"
+      ],
+      "responses": [
+        "Here is a catalog summary from your live MongoDB products."
+      ]
+    },
+    {
+      "tag": "product_search",
+      "patterns": [
+        "find camera",
+        "show me cameras",
+        "do you have lens",
+        "search for cctv",
+        "show security products",
+        "find surveillance camera",
+        "show sensor modules"
+      ],
+      "responses": [
+        "I found matching products in your catalog."
+      ]
+    },
+    {
+      "tag": "product_info",
+      "patterns": [
+        "price of sentinel camera",
+        "how much is optic lens",
+        "tell me about this product",
+        "show product specs",
+        "product details for camera",
+        "what is the specification",
+        "what is the price"
+      ],
+      "responses": [
+        "Here are product details from your MongoDB catalog."
+      ]
+    },
+    {
+      "tag": "fallback",
+      "patterns": [
+        "asdf qwerty",
+        "tell me a joke",
+        "book me a flight",
+        "weather today",
+        "unrelated request"
+      ],
+      "responses": [
+        "Try asking about products, prices, or the full catalog."
+      ]
+    }
+  ]
+}

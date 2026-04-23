@@ -3,21 +3,118 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Models\Category;
 use App\Models\Product;
+use App\Rules\HumanText;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ProductController extends Controller
 {
     public function index(Request $request)
     {
-        $q = Product::query();
+        $validated = $request->validate([
+            'page' => ['nullable', 'integer', 'min:1'],
+            'limit' => ['nullable', 'integer', 'min:1', 'max:60'],
+            'search' => ['nullable', 'string', 'max:160'],
+            'category' => ['nullable', 'string', 'max:120'],
+            'category_id' => ['nullable', 'string', 'max:120'],
+            'min_price' => ['nullable', 'numeric', 'min:0'],
+            'max_price' => ['nullable', 'numeric', 'min:0'],
+            'sort' => ['nullable', Rule::in(['price_asc', 'price_desc', 'latest'])],
+            'paginate' => ['nullable', 'boolean'],
+        ]);
 
-        if ($request->filled('section')) {
-            $q->where('section', $request->string('section'));
+        $query = Product::query();
+
+        if (! empty($validated['category_id'])) {
+            $query->where('category_id', (string) $validated['category_id']);
+        } elseif (! empty($validated['category'])) {
+            $needle = (string) $validated['category'];
+            $query->where(function ($q) use ($needle) {
+                $q->where('category', 'like', '%'.$needle.'%')
+                    ->orWhere('catalog_category', 'like', '%'.$needle.'%')
+                    ->orWhere('category_id', 'like', '%'.$needle.'%');
+            });
         }
 
-        return $q->orderBy('sort_order')->get()->map(fn (Product $p) => $this->transform($p));
+        if (! empty($validated['search'])) {
+            $needle = (string) $validated['search'];
+            $query->where(function ($q) use ($needle) {
+                $q->where('name', 'like', '%'.$needle.'%')
+                    ->orWhere('sku', 'like', '%'.$needle.'%')
+                    ->orWhere('model', 'like', '%'.$needle.'%')
+                    ->orWhere('description', 'like', '%'.$needle.'%');
+            });
+        }
+
+        if (isset($validated['min_price'])) {
+            $query->where('price', '>=', (float) $validated['min_price']);
+        }
+        if (isset($validated['max_price'])) {
+            $query->where('price', '<=', (float) $validated['max_price']);
+        }
+
+        $sort = $validated['sort'] ?? 'latest';
+        if ($sort === 'price_asc') {
+            $query->orderBy('price');
+        } elseif ($sort === 'price_desc') {
+            $query->orderByDesc('price');
+        } else {
+            $query->orderByDesc('created_at')->orderByDesc('_id');
+        }
+
+        $rows = $query->get()->map(fn (Product $p) => $this->transform($p))->all();
+        $rows = $this->deduplicateRows($rows);
+
+        $paginate = (bool) ($validated['paginate'] ?? true);
+        if (! $paginate) {
+            return response()->json($rows);
+        }
+
+        $page = (int) ($validated['page'] ?? 1);
+        $limit = (int) ($validated['limit'] ?? 12);
+        $total = count($rows);
+        $lastPage = max(1, (int) ceil($total / $limit));
+        $page = min($page, $lastPage);
+        $offset = ($page - 1) * $limit;
+        $slice = array_slice($rows, $offset, $limit);
+
+        return response()->json([
+            'data' => array_values($slice),
+            'meta' => [
+                'page' => $page,
+                'limit' => $limit,
+                'total' => $total,
+                'last_page' => $lastPage,
+            ],
+        ]);
+    }
+
+    public function categories()
+    {
+        $cats = Category::query()->orderBy('name')->get();
+        if ($cats->count() > 0) {
+            return response()->json(
+                $cats->map(fn (Category $c) => [
+                    'id' => (string) $c->getKey(),
+                    'label' => (string) $c->name,
+                    'slug' => (string) $c->slug,
+                ])->values()
+            );
+        }
+
+        $map = [];
+        foreach (Product::query()->get() as $product) {
+            $row = $this->transform($product);
+            $key = (string) ($row['category_id'] ?: 'uncategorized');
+            if (! isset($map[$key])) {
+                $map[$key] = ['id' => $key, 'label' => (string) $row['category'], 'slug' => $key];
+            }
+        }
+
+        return response()->json(array_values($map));
     }
 
     public function show(string $id)
@@ -26,38 +123,16 @@ class ProductController extends Controller
         if (! $product) {
             abort(404);
         }
-
-        return $this->transform($product);
+        return response()->json($this->transform($product));
     }
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'sku' => ['required', 'string', 'max:64'],
-            'name' => ['required', 'string', 'max:300'],
-            'description' => ['nullable', 'string', 'max:5000'],
-            'price' => ['required', 'numeric', 'min:0'],
-            'category' => ['nullable', 'string', 'max:120'],
-            'image_url' => ['required', 'string', 'url', 'max:2000', 'regex:/^https:\/\//i', Rule::notIn(['default'])],
-            'stock_quantity' => ['required', 'integer', 'min:0'],
-            'section' => ['nullable', 'string', 'max:120'],
-            'badge' => ['nullable', 'string', 'max:120'],
-            'spec_line' => ['nullable', 'string', 'max:300'],
-            'spec_detail' => ['nullable', 'string', 'max:2000'],
-            'icon' => ['nullable', 'string', 'max:40'],
-            'sort_order' => ['nullable', 'integer', 'min:0'],
-            'catalog_category' => ['nullable', 'string', 'max:120'],
-            'brand' => ['nullable', 'string', 'max:120'],
-            'rating' => ['nullable', 'numeric', 'min:0', 'max:5'],
-            'catalog_sort_order' => ['nullable', 'integer', 'min:0'],
-            'warehouse' => ['nullable', 'string', 'max:80'],
-            'warehouse_row' => ['nullable', 'string', 'max:80'],
-            'warehouse_section' => ['nullable', 'string', 'max:80'],
-        ]);
-
+        $validated = $this->validatePayload($request, false);
+        $this->assertUnique($validated);
         $product = Product::create($validated);
 
-        return response()->json($this->transform($product), 201);
+        return response()->json($this->transform($product->fresh()), 201);
     }
 
     public function update(Request $request, string $id)
@@ -67,33 +142,12 @@ class ProductController extends Controller
             abort(404);
         }
 
-        $validated = $request->validate([
-            'sku' => ['sometimes', 'string', 'max:64'],
-            'name' => ['sometimes', 'string', 'max:300'],
-            'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
-            'price' => ['sometimes', 'numeric', 'min:0'],
-            'category' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'image_url' => ['sometimes', 'required', 'string', 'url', 'max:2000', 'regex:/^https:\/\//i', Rule::notIn(['default'])],
-            'stock_quantity' => ['sometimes', 'integer', 'min:0'],
-            'section' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'badge' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'spec_line' => ['sometimes', 'nullable', 'string', 'max:300'],
-            'spec_detail' => ['sometimes', 'nullable', 'string', 'max:2000'],
-            'icon' => ['sometimes', 'nullable', 'string', 'max:40'],
-            'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'catalog_category' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'brand' => ['sometimes', 'nullable', 'string', 'max:120'],
-            'rating' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:5'],
-            'catalog_sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'warehouse' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'warehouse_row' => ['sometimes', 'nullable', 'string', 'max:80'],
-            'warehouse_section' => ['sometimes', 'nullable', 'string', 'max:80'],
-        ]);
-
+        $validated = $this->validatePayload($request, true);
+        $this->assertUnique($validated, $id);
         $product->fill($validated);
         $product->save();
 
-        return $this->transform($product);
+        return response()->json($this->transform($product->fresh()));
     }
 
     public function destroy(string $id)
@@ -102,9 +156,7 @@ class ProductController extends Controller
         if (! $product) {
             abort(404);
         }
-
         $product->delete();
-
         return response()->json(['message' => 'Product deleted']);
     }
 
@@ -113,43 +165,167 @@ class ProductController extends Controller
         $validated = $request->validate([
             'stock_quantity' => ['required', 'integer', 'min:0'],
         ]);
-
         $product = Product::find($id);
         if (! $product) {
             abort(404);
         }
-
-        $product->stock_quantity = $validated['stock_quantity'];
+        $product->stock_quantity = (int) $validated['stock_quantity'];
+        $product->stock = (int) $validated['stock_quantity'];
         $product->save();
 
-        return $this->transform($product);
+        return response()->json($this->transform($product->fresh()));
     }
 
-    private function transform(Product $p): array
+    private function validatePayload(Request $request, bool $partial): array
     {
+        if ($request->filled('image') && ! $request->filled('image_url')) {
+            $request->merge(['image_url' => $request->input('image')]);
+        }
+
+        $required = $partial ? 'sometimes' : 'required';
+        $validated = $request->validate([
+            'sku' => [$required, 'string', 'max:64'],
+            'model' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'name' => [$required, 'string', 'max:300', new HumanText(2)],
+            'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
+            'price' => [$required, 'numeric', 'gt:0'],
+            'category_id' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'category' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'images' => ['sometimes', 'array', 'min:1'],
+            'images.*' => ['required_with:images', 'string', 'max:2000'],
+            'image_url' => [$required, 'string', 'max:2000', Rule::notIn(['default']), function ($attribute, $value, $fail) {
+                if (! Product::imageUrlPassesPolicy(is_string($value) ? $value : null)) {
+                    $fail('A valid HTTPS URL or /images/products local path is required.');
+                }
+            }],
+            'specs' => ['sometimes', 'array'],
+            'specs.resolution' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'specs.nightVision' => ['sometimes', 'nullable', 'boolean'],
+            'specs.sensorType' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'stock' => ['sometimes', 'integer', 'min:0'],
+            'stock_quantity' => ['sometimes', 'integer', 'min:0'],
+            'brand' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'rating' => ['sometimes', 'nullable', 'numeric', 'min:0', 'max:5'],
+        ]);
+
+        if (array_key_exists('category_id', $validated) && empty($validated['category_id']) && ! empty($validated['category'])) {
+            $validated['category_id'] = Str::slug((string) $validated['category'], '_');
+        }
+        if (! empty($validated['images']) && empty($validated['image_url'])) {
+            $validated['image_url'] = (string) $validated['images'][0];
+        }
+        if (isset($validated['stock']) && ! isset($validated['stock_quantity'])) {
+            $validated['stock_quantity'] = (int) $validated['stock'];
+        }
+        if (isset($validated['stock_quantity']) && ! isset($validated['stock'])) {
+            $validated['stock'] = (int) $validated['stock_quantity'];
+        }
+
+        return $validated;
+    }
+
+    private function assertUnique(array $validated, ?string $excludeId = null): void
+    {
+        $sku = trim((string) ($validated['sku'] ?? ''));
+        $name = trim((string) ($validated['name'] ?? ''));
+        $model = trim((string) ($validated['model'] ?? ''));
+
+        if ($sku === '' && ($name === '' || $model === '')) {
+            return;
+        }
+
+        $q = Product::query()->where(function ($x) use ($sku, $name, $model) {
+            if ($sku !== '') {
+                $x->orWhere('sku', $sku);
+            }
+            if ($name !== '' && $model !== '') {
+                $x->orWhere(function ($z) use ($name, $model) {
+                    $z->where('name', $name)->where('model', $model);
+                });
+            }
+        });
+
+        if ($excludeId) {
+            $q->where('_id', '!=', $excludeId);
+        }
+
+        if ($q->exists()) {
+            abort(422, 'Duplicate product: SKU or (name + model) must be unique.');
+        }
+    }
+
+    private function deduplicateRows(array $rows): array
+    {
+        $out = [];
+        $seen = [];
+        foreach ($rows as $row) {
+            $key = strtolower(trim((string) ($row['sku'] ?? '')));
+            if ($key === '') {
+                $key = strtolower(trim((string) ($row['name'] ?? ''))).'|'.strtolower(trim((string) ($row['model'] ?? '')));
+            }
+            if ($key === '' || isset($seen[$key])) {
+                continue;
+            }
+            $seen[$key] = true;
+            $out[] = $row;
+        }
+        return $out;
+    }
+
+    private function transform(Product $product): array
+    {
+        $raw = $product->toArray();
+        $name = (string) ($raw['name'] ?? 'Unnamed product');
+        $category = (string) ($raw['category'] ?? 'Uncategorized');
+        $categoryId = (string) ($raw['category_id'] ?? $raw['catalog_category'] ?? Str::slug($category, '_'));
+        $main = $this->resolveImageUrl((string) ($raw['image_url'] ?? $raw['image'] ?? ''));
+        $images = is_array($raw['images'] ?? null) ? $raw['images'] : [];
+        $images = array_values(array_filter(array_map(fn ($u) => $this->resolveImageUrl((string) $u), $images)));
+        if ($main === null) {
+            $main = $this->resolveImageUrl('/images/products/default-camera.svg');
+        }
+        if ($images === []) {
+            $images = [$main];
+        }
+
+        $specs = is_array($raw['specs'] ?? null) ? $raw['specs'] : [];
+        $stock = (int) ($raw['stock'] ?? $raw['stock_quantity'] ?? 0);
+
         return [
-            'id' => (string) $p->_id,
-            'sku' => $p->sku,
-            'name' => $p->name,
-            'description' => $p->description,
-            'price' => $p->price,
-            'category' => $p->category,
-            'image_url' => $p->image_url,
-            'image' => $p->image_url,
-            'stock_quantity' => $p->stock_quantity,
-            'section' => $p->section,
-            'badge' => $p->badge,
-            'spec_line' => $p->spec_line,
-            'spec_detail' => $p->spec_detail,
-            'icon' => $p->icon,
-            'sort_order' => $p->sort_order,
-            'catalog_category' => $p->catalog_category,
-            'brand' => $p->brand,
-            'rating' => $p->rating,
-            'catalog_sort_order' => $p->catalog_sort_order,
-            'warehouse' => $p->warehouse,
-            'warehouse_row' => $p->warehouse_row,
-            'warehouse_section' => $p->warehouse_section,
+            '_id' => (string) $product->getKey(),
+            'id' => (string) $product->getKey(),
+            'sku' => isset($raw['sku']) ? (string) $raw['sku'] : null,
+            'model' => isset($raw['model']) ? (string) $raw['model'] : null,
+            'name' => $name,
+            'description' => (string) ($raw['description'] ?? ''),
+            'price' => (float) ($raw['price'] ?? 0),
+            'category' => $category,
+            'category_id' => $categoryId,
+            'image' => $main,
+            'image_url' => $main,
+            'images' => $images,
+            'specs' => [
+                'resolution' => $specs['resolution'] ?? null,
+                'nightVision' => $specs['nightVision'] ?? null,
+                'sensorType' => $specs['sensorType'] ?? null,
+            ],
+            'stock' => $stock,
+            'stock_quantity' => $stock,
+            'brand' => isset($raw['brand']) ? (string) $raw['brand'] : null,
+            'rating' => isset($raw['rating']) ? (float) $raw['rating'] : null,
+            'created_at' => $raw['created_at'] ?? null,
         ];
+    }
+
+    private function resolveImageUrl(?string $value): ?string
+    {
+        $url = trim((string) $value);
+        if ($url === '') {
+            return null;
+        }
+        if (str_starts_with($url, '/')) {
+            return rtrim((string) config('app.url', 'http://127.0.0.1:8000'), '/').$url;
+        }
+        return $url;
     }
 }

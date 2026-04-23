@@ -16,7 +16,7 @@ class AdminSeeder extends Seeder
             'email' => 'admin@opticprecision.test',
             'password' => Hash::make('admin123'),
             'name' => 'Operations Admin',
-            'role' => 'super_admin',
+            'role' => 'admin',
         ]);
     }
 }

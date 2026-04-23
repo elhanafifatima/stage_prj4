@@ -5,6 +5,7 @@ namespace App\Console\Commands;
 use App\Models\Product;
 use App\Services\ImageService;
 use App\Services\UsedProductImageRegistry;
+use App\Support\ProductDocumentFields;
 use App\Support\ProductImageKeywordMapper;
 use Illuminate\Console\Command;
 
@@ -16,7 +17,7 @@ class GenerateProductImages extends Command
                             {--limit= : Max products to process}
                             {--skip-validation : Skip HTTP validation (faster, less safe)}';
 
-    protected $description = 'Assign unique, validated product image_url values using stock APIs and curated fallbacks.';
+    protected $description = 'Assign a unique HTTPS image per product (cameras + electronic utilities), using stock APIs and curated fallbacks.';
 
     public function handle(ImageService $images, ProductImageKeywordMapper $keywordMapper): int
     {
@@ -28,18 +29,23 @@ class GenerateProductImages extends Command
 
         /** @var array<string, int> $urlCounts */
         $urlCounts = [];
-        foreach (Product::query()->whereNotNull('image_url')->cursor() as $row) {
-            $u = $row->image_url;
-            if (! is_string($u) || trim($u) === '') {
+        foreach (Product::query()->cursor() as $row) {
+            $u = ProductDocumentFields::imageUrl($row);
+            if ($u === null) {
                 continue;
             }
             $k = UsedProductImageRegistry::key($u);
             $urlCounts[$k] = ($urlCounts[$k] ?? 0) + 1;
         }
 
-        $registry = new UsedProductImageRegistry(
-            Product::query()->whereNotNull('image_url')->pluck('image_url'),
-        );
+        $existingUrls = [];
+        foreach (Product::query()->cursor() as $row) {
+            $u = ProductDocumentFields::imageUrl($row);
+            if ($u !== null) {
+                $existingUrls[] = $u;
+            }
+        }
+        $registry = new UsedProductImageRegistry($existingUrls);
 
         $q = Product::query()->orderBy('_id');
         $total = (clone $q)->count();
@@ -54,35 +60,35 @@ class GenerateProductImages extends Command
             }
             $processed++;
 
-            $current = $product->image_url;
-            $key = is_string($current) && trim($current) !== ''
-                ? UsedProductImageRegistry::key($current)
-                : null;
+            $current = ProductDocumentFields::imageUrl($product);
+            $key = $current !== null ? UsedProductImageRegistry::key($current) : null;
             $shared = $key !== null && ($urlCounts[$key] ?? 0) > 1;
 
             $needsNew = $force
                 || $shared
-                || ! Product::imageUrlPassesPolicy(is_string($current) ? $current : null);
+                || ! Product::imageUrlPassesPolicy($current);
 
-            if (! $needsNew && is_string($current)) {
+            if (! $needsNew && $current !== null) {
                 if (! $skipValidation && ! $images->validateImageUrl($current)) {
                     $needsNew = true;
                 }
             }
 
             if (! $needsNew) {
-                $this->line("[skip] {$product->sku}: valid unique image");
+                $label = $this->productLabel($product);
+                $this->line("[skip] {$label}: valid unique image");
 
                 continue;
             }
 
             $mapperQueries = $keywordMapper->searchQueries($product);
             $preview = array_slice($mapperQueries, 0, 3);
-            $this->line('[query] '.$product->sku.': '.implode(' | ', $preview).(count($mapperQueries) > 3 ? ' …' : ''));
+            $label = $this->productLabel($product);
+            $this->line('[query] '.$label.': '.implode(' | ', $preview).(count($mapperQueries) > 3 ? ' …' : ''));
 
             $raw = $images->fetchCandidateUrlsForProduct($product);
             $picked = $this->pickFirstUsable(
-                $this->shuffleCandidatesForSku($raw, (string) $product->sku),
+                $this->shuffleCandidatesForSku($raw, $this->shuffleSeed($product)),
                 $registry,
                 $images,
                 $skipValidation,
@@ -92,7 +98,7 @@ class GenerateProductImages extends Command
             }
 
             if ($picked === null) {
-                $seed = crc32((string) $product->_id.':'.$product->sku);
+                $seed = crc32((string) $product->getKey().':'.ProductDocumentFields::sku($product));
                 foreach ($images->fetchCuratedShuffled($seed) as $url) {
                     if ($registry->isUsed($url)) {
                         continue;
@@ -109,13 +115,13 @@ class GenerateProductImages extends Command
             }
 
             if ($picked === null) {
-                $this->error("[fail] {$product->sku}: no unique valid image found");
+                $this->error("[fail] {$label}: no unique valid image found");
 
                 continue;
             }
 
             if ($dry) {
-                $this->info("[dry-run] {$product->sku} => {$picked}");
+                $this->info("[dry-run] {$label} => {$picked}");
                 if ($key !== null) {
                     $urlCounts[$key] = max(0, ($urlCounts[$key] ?? 1) - 1);
                 }
@@ -137,7 +143,7 @@ class GenerateProductImages extends Command
             $urlCounts[$nk] = ($urlCounts[$nk] ?? 0) + 1;
 
             $updated++;
-            $this->info("[ok] {$product->sku}");
+            $this->info("[ok] {$label}");
         }
 
         $this->info($dry ? 'Dry run complete.' : "Updated {$updated} product(s).");
@@ -151,18 +157,32 @@ class GenerateProductImages extends Command
      * @param  list<string>  $candidates
      * @return list<string>
      */
-    private function shuffleCandidatesForSku(array $candidates, string $sku): array
+    private function shuffleCandidatesForSku(array $candidates, string $seed): array
     {
         $n = count($candidates);
         if ($n <= 1) {
             return $candidates;
         }
         $copy = $candidates;
-        mt_srand((int) (crc32($sku) & 0x7fffffff));
+        mt_srand((int) (crc32($seed) & 0x7fffffff));
         shuffle($copy);
         mt_srand();
 
         return $copy;
+    }
+
+    private function shuffleSeed(Product $product): string
+    {
+        $sku = ProductDocumentFields::sku($product);
+
+        return $sku !== '' ? $sku : (string) $product->getKey();
+    }
+
+    private function productLabel(Product $product): string
+    {
+        $sku = ProductDocumentFields::sku($product);
+
+        return $sku !== '' ? $sku : 'id:'.substr((string) $product->getKey(), 0, 12);
     }
 
     /**

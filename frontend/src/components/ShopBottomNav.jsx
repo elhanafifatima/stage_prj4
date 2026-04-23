@@ -76,7 +76,7 @@ export default function ShopBottomNav() {
     >
       <div className="mx-auto flex max-w-lg items-stretch justify-around px-2">
         <Item to="/" end label="Home" icon={IconHome} />
-        <Item to="/catalog" label="Explore" icon={IconGrid} />
+        <Item to="/catalog" label="Products" icon={IconGrid} />
         <Item to="/account/activity" label="Wishlist" icon={IconHeart} />
         <Item to="/account" label="Account" icon={IconUser} />
       </div>

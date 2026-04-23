@@ -1,7 +1,6 @@
 <?php
 
 use App\Models\AdminUser;
-use App\Models\Client;
 use App\Models\User;
 
 return [
@@ -82,7 +81,7 @@ return [
         ],
         'clients' => [
             'driver' => 'eloquent',
-            'model' => Client::class,
+            'model' => User::class,
         ],
         'admins' => [
             'driver' => 'eloquent',

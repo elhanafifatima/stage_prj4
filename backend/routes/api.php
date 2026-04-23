@@ -2,7 +2,10 @@
 
 use App\Http\Controllers\Api\AdminAuthController;
 use App\Http\Controllers\Api\CartController;
+use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\CatalogController;
+use App\Http\Controllers\Api\ChatbotCatalogController;
+use App\Http\Controllers\Api\ChatbotController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\ProductController;
@@ -10,9 +13,15 @@ use App\Http\Controllers\Api\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/catalog/products', [CatalogController::class, 'index']);
+Route::get('/catalog/chat-search', [ChatbotCatalogController::class, 'search']);
+Route::get('/catalog/chat-list', [ChatbotCatalogController::class, 'list']);
+Route::post('/chatbot', [ChatbotController::class, 'chat'])->middleware('throttle:90,1');
 Route::get('/products', [ProductController::class, 'index']);
+Route::get('/categories', [CategoryController::class, 'index']);
+Route::get('/products/categories', [ProductController::class, 'categories']);
 Route::get('/products/{id}', [ProductController::class, 'show']);
 
+Route::post('/register', [ClientController::class, 'store'])->middleware('throttle:10,1');
 Route::post('/clients', [ClientController::class, 'store'])->middleware('throttle:10,1');
 Route::post('/users', [ClientController::class, 'store'])->middleware('throttle:10,1');
 Route::post('/clients/session', [ClientController::class, 'login'])->middleware('throttle:5,1');
@@ -43,13 +52,14 @@ Route::middleware(['auth:admin_api', 'admin.only'])->group(function () {
     Route::get('/auth/admin/me', [AdminAuthController::class, 'me']);
     Route::post('/auth/admin/logout', [AdminAuthController::class, 'logout']);
     Route::get('/admin/orders/stats', [OrderController::class, 'adminStats']);
-    Route::post('/admin/orders', [OrderController::class, 'adminStore']);
     Route::get('/admin/orders/{id}/invoice', [OrderController::class, 'adminInvoice']);
     Route::get('/admin/orders/{id}', [OrderController::class, 'adminShow']);
     Route::get('/admin/orders', [OrderController::class, 'adminIndex']);
+    Route::put('/admin/orders/{id}', [OrderController::class, 'adminUpdate']);
+    Route::delete('/admin/orders/{id}', [OrderController::class, 'adminDestroy']);
     Route::get('/admin/clients', [ClientController::class, 'adminIndex']);
-    Route::get('/orders', [OrderController::class, 'adminIndex']);
     Route::get('/admin/warehouse-layout', [WarehouseController::class, 'index']);
+    Route::post('/products', [ProductController::class, 'store']);
     Route::post('/admin/products', [ProductController::class, 'store']);
     Route::patch('/admin/products/{id}', [ProductController::class, 'update']);
     Route::delete('/admin/products/{id}', [ProductController::class, 'destroy']);

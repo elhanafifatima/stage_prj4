@@ -100,7 +100,7 @@ export default function Cart() {
                   <div className="min-w-0 flex-1 pr-8 sm:pr-10">
                     <h2 className="text-sm font-black uppercase tracking-wide text-white md:text-base">{line.name}</h2>
                     <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/40">
-                      SKU {line.sku} | Precision series
+                      SKU {line.sku}
                     </p>
                     <div className="mt-5 inline-flex items-center rounded-full border border-white/15 bg-black/60 px-1 py-1">
                       <button

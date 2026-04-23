@@ -91,7 +91,11 @@ export default function AdminSidebar() {
   const navigate = useNavigate()
   const { logout } = useAdminAuth()
   const dashActive = pathname === '/admin' || pathname === '/admin/'
-  const inventoryActive = pathname.startsWith('/admin/inventory') || pathname.startsWith('/admin/stock')
+  const analyticsActive = pathname.startsWith('/admin/analytics')
+  const productsNavActive =
+    pathname.startsWith('/admin/inventory') ||
+    pathname.startsWith('/admin/stock') ||
+    pathname.startsWith('/admin/products')
   const ordersActive = pathname.startsWith('/admin/orders')
   const warehouseActive = pathname.startsWith('/admin/warehouse-layout')
 
@@ -112,9 +116,9 @@ export default function AdminSidebar() {
           <NavIconDashboard />
           Dashboard
         </Link>
-        <Link to="/admin/inventory" className={itemCls(inventoryActive)} style={itemStyle(inventoryActive)}>
+        <Link to="/admin/inventory" className={itemCls(productsNavActive)} style={itemStyle(productsNavActive)}>
           <NavIconInventory />
-          Inventory
+          Products
         </Link>
         <Link to="/admin/orders" className={itemCls(ordersActive)} style={itemStyle(ordersActive)}>
           <NavIconOrders />
@@ -122,9 +126,9 @@ export default function AdminSidebar() {
         </Link>
         <Link to="/admin/warehouse-layout" className={itemCls(warehouseActive)} style={itemStyle(warehouseActive)}>
           <NavIconCamera />
-          Camera feeds
+          Warehouse map
         </Link>
-        <Link to="/admin" className={itemCls(false)} style={itemStyle(false)} title="Analytics on dashboard">
+        <Link to="/admin/analytics" className={itemCls(analyticsActive)} style={itemStyle(analyticsActive)}>
           <NavIconChart />
           Analytics
         </Link>
@@ -138,11 +142,11 @@ export default function AdminSidebar() {
 
       <div className="px-2">
         <Link
-          to="/admin/orders?new=1"
+          to="/admin/products/new/edit"
           className="flex w-full items-center justify-center rounded-lg py-3 text-xs font-black uppercase tracking-wide text-white shadow-lg transition hover:brightness-110"
           style={{ background: gradientBtn }}
         >
-          + Add new order
+          + Add product
         </Link>
       </div>
 

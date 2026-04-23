@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { Link } from 'react-router-dom'
 import {
-  apiAdminCreateOrder,
+  apiAdminDeleteOrder,
   apiAdminOrderDetail,
   apiAdminOrderInvoiceBlob,
   apiAdminOrders,
   apiAdminOrderStats,
+  apiAdminUpdateOrder,
 } from '../api/adminApi.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { VS } from '../theme/precisionLens.js'
@@ -19,7 +20,16 @@ const FILTERS = [
   { key: 'ALL', label: 'ALL' },
   { key: 'PROCESSING', label: 'PROCESSING' },
   { key: 'SHIPPED', label: 'SHIPPED' },
+  { key: 'DELIVERED', label: 'DELIVERED' },
   { key: 'CANCELED', label: 'CANCELED' },
+]
+
+const ADMIN_STATUSES = ['Processing', 'Shipped', 'Delivered', 'Canceled']
+const SORT_OPTIONS = [
+  { key: 'latest', label: 'Newest first', sort_by: 'placed_at', sort_dir: 'desc' },
+  { key: 'oldest', label: 'Oldest first', sort_by: 'placed_at', sort_dir: 'asc' },
+  { key: 'client_az', label: 'Client A-Z', sort_by: 'client_name', sort_dir: 'asc' },
+  { key: 'client_za', label: 'Client Z-A', sort_by: 'client_name', sort_dir: 'desc' },
 ]
 
 function formatMoney(n) {
@@ -61,7 +71,6 @@ function StatusBadge({ status }) {
 
 export default function AdminOrders() {
   const { showToast } = useToast()
-  const [searchParams, setSearchParams] = useSearchParams()
   const [stats, setStats] = useState(null)
   const [rows, setRows] = useState([])
   const [meta, setMeta] = useState({ total: 0, per_page: 5, current_page: 1, last_page: 1 })
@@ -69,35 +78,19 @@ export default function AdminOrders() {
   const [q, setQ] = useState('')
   const [qDebounced, setQDebounced] = useState('')
   const [filter, setFilter] = useState('PROCESSING')
+  const [sortMode, setSortMode] = useState('latest')
   const [page, setPage] = useState(1)
   const [detail, setDetail] = useState(null)
   const [detailLoading, setDetailLoading] = useState(false)
-  const [addOpen, setAddOpen] = useState(false)
-  const [addBusy, setAddBusy] = useState(false)
-  const [addForm, setAddForm] = useState({
-    fullName: '',
-    email: '',
-    street: '',
-    city: '',
-    zip: '',
-    country: 'USA',
-    lineName: 'Sentinel X-400',
-    quantity: 1,
-    unitPrice: 1000,
-  })
+  const [statusBusy, setStatusBusy] = useState(false)
+  const [deleteBusy, setDeleteBusy] = useState(false)
+  const [deleteConfirm, setDeleteConfirm] = useState(false)
+  const [statusDraft, setStatusDraft] = useState('Processing')
 
   useEffect(() => {
     const t = setTimeout(() => setQDebounced(q.trim()), 320)
     return () => clearTimeout(t)
   }, [q])
-
-  useEffect(() => {
-    if (searchParams.get('new') !== '1') return
-    setAddOpen(true)
-    const next = new URLSearchParams(searchParams)
-    next.delete('new')
-    setSearchParams(next, { replace: true })
-  }, [searchParams, setSearchParams])
 
   const loadStats = useCallback(async () => {
     try {
@@ -112,11 +105,14 @@ export default function AdminOrders() {
     setLoading(true)
     try {
       const status = filter === 'ALL' ? 'ALL' : filter
+      const selectedSort = SORT_OPTIONS.find((x) => x.key === sortMode) || SORT_OPTIONS[0]
       const { data, meta: m } = await apiAdminOrders({
         q: qDebounced || undefined,
         status,
         page,
         per_page: 5,
+        sort_by: selectedSort.sort_by,
+        sort_dir: selectedSort.sort_dir,
       })
       setRows(data)
       setMeta(m)
@@ -125,7 +121,7 @@ export default function AdminOrders() {
     } finally {
       setLoading(false)
     }
-  }, [filter, page, qDebounced, showToast])
+  }, [filter, page, qDebounced, showToast, sortMode])
 
   useEffect(() => {
     loadStats()
@@ -137,18 +133,57 @@ export default function AdminOrders() {
 
   useEffect(() => {
     setPage(1)
-  }, [filter, qDebounced])
+  }, [filter, qDebounced, sortMode])
 
   const openDetail = async (id) => {
+    setDeleteConfirm(false)
     setDetailLoading(true)
     setDetail(null)
     try {
       const d = await apiAdminOrderDetail(id)
       setDetail(d)
+      setStatusDraft(d.status || 'Processing')
     } catch (e) {
       showToast(e?.message || 'Failed to load order', 'error')
     } finally {
       setDetailLoading(false)
+    }
+  }
+
+  const saveOrderStatus = async () => {
+    if (!detail?.id) return
+    setStatusBusy(true)
+    try {
+      const updated = await apiAdminUpdateOrder(detail.id, { status: statusDraft })
+      setDetail(updated)
+      showToast('Order updated', 'success')
+      loadOrders()
+      loadStats()
+    } catch (e) {
+      showToast(e?.message || 'Update failed', 'error')
+    } finally {
+      setStatusBusy(false)
+    }
+  }
+
+  const deleteOrder = async () => {
+    if (!detail?.id) return
+    if (!deleteConfirm) {
+      setDeleteConfirm(true)
+      return
+    }
+    setDeleteBusy(true)
+    try {
+      await apiAdminDeleteOrder(detail.id)
+      showToast('Order deleted', 'success')
+      setDetail(null)
+      setDeleteConfirm(false)
+      loadOrders()
+      loadStats()
+    } catch (e) {
+      showToast(e?.message || 'Delete failed', 'error')
+    } finally {
+      setDeleteBusy(false)
     }
   }
 
@@ -160,50 +195,6 @@ export default function AdminOrders() {
       setTimeout(() => URL.revokeObjectURL(url), 120_000)
     } catch (e) {
       showToast(e?.message || 'Invoice download failed', 'error')
-    }
-  }
-
-  const submitAdd = async (e) => {
-    e.preventDefault()
-    setAddBusy(true)
-    const subtotal = Number(addForm.quantity) * Number(addForm.unitPrice)
-    const tax = Math.round(subtotal * 0.095 * 100) / 100
-    const shipping = 0
-    const total = subtotal + tax + shipping
-    try {
-      await apiAdminCreateOrder({
-        total,
-        subtotal,
-        shipping,
-        tax,
-        lines: [
-          {
-            id: 'line-1',
-            name: addForm.lineName,
-            sku: '',
-            quantity: Number(addForm.quantity),
-            unitPrice: Number(addForm.unitPrice),
-          },
-        ],
-        shipTo: {
-          fullName: addForm.fullName,
-          email: addForm.email,
-          company: '',
-          street: addForm.street,
-          city: addForm.city,
-          zip: addForm.zip,
-          country: addForm.country,
-        },
-        customerProfile: { title: '', phone: '' },
-      })
-      showToast('Order created', 'success')
-      setAddOpen(false)
-      loadOrders()
-      loadStats()
-    } catch (err) {
-      showToast(err?.message || 'Create failed', 'error')
-    } finally {
-      setAddBusy(false)
     }
   }
 
@@ -283,6 +274,18 @@ export default function AdminOrders() {
           />
         </div>
         <div className="flex flex-wrap gap-2">
+          <select
+            value={sortMode}
+            onChange={(e) => setSortMode(e.target.value)}
+            className="rounded-lg border border-white/[0.08] px-3 py-2 text-[11px] font-semibold text-white"
+            style={{ backgroundColor: card }}
+          >
+            {SORT_OPTIONS.map((opt) => (
+              <option key={opt.key} value={opt.key}>
+                {opt.label}
+              </option>
+            ))}
+          </select>
           {FILTERS.map((f) => {
             const active = filter === f.key
             return (
@@ -310,11 +313,11 @@ export default function AdminOrders() {
             <thead>
               <tr className="border-b border-white/[0.06] text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
                 <th className="px-5 py-3">Order ID</th>
-                <th className="px-5 py-3">Customer name</th>
-                <th className="px-5 py-3">Equipment</th>
+                <th className="px-5 py-3">Client</th>
                 <th className="px-5 py-3">Status</th>
                 <th className="px-5 py-3">Value</th>
                 <th className="px-5 py-3">Date</th>
+                <th className="px-5 py-3">Equipment</th>
               </tr>
             </thead>
             <tbody>
@@ -332,9 +335,14 @@ export default function AdminOrders() {
                     onClick={() => openDetail(r.id)}
                   >
                     <td className="px-5 py-4 font-mono text-xs text-white">{r.displayOrderId || `#${r.orderNumber}`}</td>
-                    <td className="px-5 py-4 text-white">{r.customerName}</td>
-                    <td className="max-w-[200px] truncate px-5 py-4" style={{ color: muted }}>
-                      {r.equipment}
+                    <td className="px-5 py-4">
+                      <p className="text-white">{r.user?.name || r.customerName || 'Guest'}</p>
+                      <p className="mt-0.5 text-xs break-all" style={{ color: muted }}>
+                        {r.user?.email || 'guest@visionsecur.local'}
+                      </p>
+                      <p className="text-xs" style={{ color: muted }}>
+                        {r.user?.phone || '—'}
+                      </p>
                     </td>
                     <td className="px-5 py-4">
                       <StatusBadge status={r.status} />
@@ -342,6 +350,9 @@ export default function AdminOrders() {
                     <td className="px-5 py-4 font-mono text-white">{formatMoney(r.value)}</td>
                     <td className="px-5 py-4 text-xs" style={{ color: muted }}>
                       {r.placedAt ? new Date(r.placedAt).toLocaleDateString() : '—'}
+                    </td>
+                    <td className="max-w-[200px] truncate px-5 py-4" style={{ color: muted }}>
+                      {r.equipment}
                     </td>
                   </tr>
                 ))
@@ -386,7 +397,14 @@ export default function AdminOrders() {
 
       {/* Detail drawer */}
       {(detail || detailLoading) && (
-        <div className="fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-sm" role="presentation" onClick={() => setDetail(null)}>
+        <div
+          className="fixed inset-0 z-40 flex justify-end bg-black/60 backdrop-blur-sm"
+          role="presentation"
+          onClick={() => {
+            setDeleteConfirm(false)
+            setDetail(null)
+          }}
+        >
           <aside
             className="relative h-full w-full max-w-md overflow-y-auto border-l border-white/[0.08] shadow-2xl"
             style={{ backgroundColor: '#0d0d0d' }}
@@ -397,7 +415,10 @@ export default function AdminOrders() {
             <button
               type="button"
               className="absolute right-4 top-4 rounded-lg border border-white/10 px-3 py-1 text-xs text-white/70 hover:bg-white/10"
-              onClick={() => setDetail(null)}
+              onClick={() => {
+              setDeleteConfirm(false)
+              setDetail(null)
+            }}
             >
               Close
             </button>
@@ -415,18 +436,18 @@ export default function AdminOrders() {
                     className="flex h-16 w-16 shrink-0 items-center justify-center rounded-full border border-white/10 text-xl font-bold text-white"
                     style={{ background: gradientBtn }}
                   >
-                    {(detail.customer?.fullName || '?').slice(0, 1)}
+                    {(detail.user?.name || detail.customer?.fullName || 'D').slice(0, 1)}
                   </div>
                   <div className="min-w-0">
-                    <p className="text-lg font-semibold text-white">{detail.customer?.fullName}</p>
+                    <p className="text-lg font-semibold text-white">{detail.user?.name || detail.customer?.fullName || 'Guest'}</p>
                     <p className="text-sm" style={{ color: muted }}>
-                      {detail.customer?.title || '—'}
+                      {detail.user?.kind === 'legacy' ? 'Legacy user record' : detail.customer?.title || '—'}
                     </p>
                     <p className="mt-2 text-xs break-all" style={{ color: muted }}>
-                      {detail.customer?.email}
+                      {detail.user?.email || detail.customer?.email}
                     </p>
                     <p className="text-xs" style={{ color: muted }}>
-                      {detail.customer?.phone || '—'}
+                      {detail.user?.phone || detail.customer?.phone || '—'}
                     </p>
                   </div>
                 </div>
@@ -477,10 +498,38 @@ export default function AdminOrders() {
                   </div>
                 </div>
 
+                <div className="mt-8 space-y-3">
+                  <label className="block text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
+                    Order status
+                  </label>
+                  <div className="flex gap-2">
+                    <select
+                      value={statusDraft}
+                      onChange={(e) => setStatusDraft(e.target.value)}
+                      className="flex-1 rounded-lg border border-white/10 bg-black/50 px-3 py-2 text-sm text-white"
+                    >
+                      {ADMIN_STATUSES.map((s) => (
+                        <option key={s} value={s}>
+                          {s}
+                        </option>
+                      ))}
+                    </select>
+                    <button
+                      type="button"
+                      disabled={statusBusy || statusDraft === detail.status}
+                      onClick={saveOrderStatus}
+                      className="rounded-lg px-4 py-2 text-xs font-bold uppercase text-white disabled:opacity-40"
+                      style={{ background: gradientBtn }}
+                    >
+                      {statusBusy ? '…' : 'Save'}
+                    </button>
+                  </div>
+                </div>
+
                 <button
                   type="button"
                   onClick={() => downloadInvoice(detail.id)}
-                  className="mt-8 w-full rounded-lg py-3.5 text-center text-xs font-black uppercase tracking-widest text-white transition hover:brightness-110"
+                  className="mt-6 w-full rounded-lg py-3.5 text-center text-xs font-black uppercase tracking-widest text-white transition hover:brightness-110"
                   style={{ backgroundColor: '#000', border: '1px solid rgba(255,255,255,0.12)' }}
                 >
                   Download invoice (PDF)
@@ -488,137 +537,45 @@ export default function AdminOrders() {
                 <p className="mt-2 text-center text-[10px]" style={{ color: muted }}>
                   Opens printable HTML — use Print → Save as PDF
                 </p>
+
+                {deleteConfirm ? (
+                  <div className="mt-4 rounded-lg border border-amber-500/40 bg-amber-950/20 p-4">
+                    <p className="text-xs text-amber-200/90">Permanently delete this order from the database?</p>
+                    <div className="mt-3 flex gap-2">
+                      <button
+                        type="button"
+                        onClick={deleteOrder}
+                        disabled={deleteBusy}
+                        className="flex-1 rounded-lg border border-red-500/60 py-2.5 text-xs font-black uppercase text-red-400 disabled:opacity-40"
+                      >
+                        {deleteBusy ? 'Deleting…' : 'Confirm delete'}
+                      </button>
+                      <button
+                        type="button"
+                        disabled={deleteBusy}
+                        onClick={() => setDeleteConfirm(false)}
+                        className="flex-1 rounded-lg border border-white/15 py-2.5 text-xs font-bold text-white/80"
+                      >
+                        Cancel
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <button
+                    type="button"
+                    onClick={deleteOrder}
+                    disabled={deleteBusy}
+                    className="mt-4 w-full rounded-lg border border-red-500/50 py-3 text-center text-xs font-black uppercase tracking-widest text-red-400 transition hover:bg-red-950/40 disabled:opacity-40"
+                  >
+                    Delete order
+                  </button>
+                )}
               </div>
             ) : null}
           </aside>
         </div>
       )}
 
-      {/* Add order modal */}
-      {addOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setAddOpen(false)} role="presentation">
-          <form
-            className="max-h-[90vh] w-full max-w-lg overflow-y-auto rounded-xl border border-white/[0.08] p-6 shadow-2xl"
-            style={{ backgroundColor: card }}
-            onClick={(e) => e.stopPropagation()}
-            onSubmit={submitAdd}
-          >
-            <h3 className="text-lg font-bold text-white">New order</h3>
-            <p className="mt-1 text-xs" style={{ color: muted }}>
-              Creates a guest order in MongoDB (Processing).
-            </p>
-            <div className="mt-4 grid gap-3 sm:grid-cols-2">
-              <label className="block sm:col-span-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
-                  Full name
-                </span>
-                <input
-                  required
-                  className="mt-1 w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white"
-                  value={addForm.fullName}
-                  onChange={(e) => setAddForm((f) => ({ ...f, fullName: e.target.value }))}
-                />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
-                  Email
-                </span>
-                <input
-                  required
-                  type="email"
-                  className="mt-1 w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white"
-                  value={addForm.email}
-                  onChange={(e) => setAddForm((f) => ({ ...f, email: e.target.value }))}
-                />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
-                  Street
-                </span>
-                <input
-                  required
-                  className="mt-1 w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white"
-                  value={addForm.street}
-                  onChange={(e) => setAddForm((f) => ({ ...f, street: e.target.value }))}
-                />
-              </label>
-              <label className="block">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
-                  City
-                </span>
-                <input
-                  required
-                  className="mt-1 w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white"
-                  value={addForm.city}
-                  onChange={(e) => setAddForm((f) => ({ ...f, city: e.target.value }))}
-                />
-              </label>
-              <label className="block">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
-                  ZIP
-                </span>
-                <input
-                  required
-                  className="mt-1 w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white"
-                  value={addForm.zip}
-                  onChange={(e) => setAddForm((f) => ({ ...f, zip: e.target.value }))}
-                />
-              </label>
-              <label className="block sm:col-span-2">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
-                  Equipment line
-                </span>
-                <input
-                  required
-                  className="mt-1 w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white"
-                  value={addForm.lineName}
-                  onChange={(e) => setAddForm((f) => ({ ...f, lineName: e.target.value }))}
-                />
-              </label>
-              <label className="block">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
-                  Qty
-                </span>
-                <input
-                  required
-                  type="number"
-                  min={1}
-                  className="mt-1 w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white"
-                  value={addForm.quantity}
-                  onChange={(e) => setAddForm((f) => ({ ...f, quantity: e.target.value }))}
-                />
-              </label>
-              <label className="block">
-                <span className="text-[10px] font-bold uppercase tracking-wider" style={{ color: muted }}>
-                  Unit price
-                </span>
-                <input
-                  required
-                  type="number"
-                  min={0}
-                  step="0.01"
-                  className="mt-1 w-full rounded border border-white/10 bg-black/40 px-3 py-2 text-sm text-white"
-                  value={addForm.unitPrice}
-                  onChange={(e) => setAddForm((f) => ({ ...f, unitPrice: e.target.value }))}
-                />
-              </label>
-            </div>
-            <div className="mt-6 flex justify-end gap-2">
-              <button type="button" className="rounded-lg px-4 py-2 text-sm text-white/70 hover:bg-white/10" onClick={() => setAddOpen(false)}>
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={addBusy}
-                className="rounded-lg px-5 py-2 text-sm font-bold text-white disabled:opacity-50"
-                style={{ background: gradientBtn }}
-              >
-                {addBusy ? 'Saving…' : 'Create'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
     </div>
   )
 }

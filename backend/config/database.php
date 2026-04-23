@@ -17,7 +17,7 @@ return [
     |
     */
 
-    'default' => env('DB_CONNECTION', 'sqlite'),
+    'default' => env('DB_CONNECTION', 'mongodb'),
 
     /*
     |--------------------------------------------------------------------------
@@ -47,7 +47,8 @@ return [
         'mongodb' => [
             'driver' => 'mongodb',
             'dsn' => env('MONGODB_URI', 'mongodb://127.0.0.1:27017'),
-            'database' => env('MONGODB_DATABASE', 'prj_stage_tech'),
+            // Prefer MONGODB_DATABASE; fall back to DB_DATABASE so one variable is enough
+            'database' => env('MONGODB_DATABASE', env('DB_DATABASE', 'prj_stage_tech')),
         ],
 
         'mysql' => [

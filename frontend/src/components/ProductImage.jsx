@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 
 /** Last-resort HTTPS asset if remote image fails (real photo, not a data-URI placeholder). */
-export const PRODUCT_IMAGE_FALLBACK =
-  'https://images.unsplash.com/photo-1516035069371-29a1b244cc32?auto=format&fit=crop&w=1600&q=85'
+export const PRODUCT_IMAGE_FALLBACK = '/images/product-placeholder.svg'
 
 /**
  * Lazy-loaded product image with skeleton and broken-URL fallback.

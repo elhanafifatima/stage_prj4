@@ -9,7 +9,18 @@ import {
   setAdminToken,
 } from '../lib/authTokens.js'
 
-const base = import.meta.env.VITE_API_URL || ''
+function resolveApiBase() {
+  const envBase = import.meta.env.VITE_API_URL
+  if (envBase && String(envBase).trim() !== '') {
+    return String(envBase).trim()
+  }
+  if (typeof window !== 'undefined' && window.location?.port === '5173') {
+    return ''
+  }
+  return 'http://127.0.0.1:8000'
+}
+
+const base = resolveApiBase()
 
 function parseError(error) {
   const data = error?.response?.data
@@ -148,7 +159,7 @@ export async function apiDeleteProduct(id) {
 }
 
 /**
- * @param {{ q?: string, status?: string, page?: number, per_page?: number }} [params]
+ * @param {{ q?: string, status?: string, page?: number, per_page?: number, sort_by?: string, sort_dir?: 'asc' | 'desc' }} [params]
  * @returns {Promise<{ data: unknown[], meta: { total: number, per_page: number, current_page: number, last_page: number } }>}
  */
 export async function apiAdminOrders(params = {}) {
@@ -159,6 +170,8 @@ export async function apiAdminOrders(params = {}) {
         page: params.page ?? 1,
         q: params.q,
         status: params.status,
+        sort_by: params.sort_by,
+        sort_dir: params.sort_dir,
       },
     })
     const body = res.data
@@ -192,10 +205,19 @@ export async function apiAdminOrderDetail(id) {
   }
 }
 
-export async function apiAdminCreateOrder(body) {
+export async function apiAdminUpdateOrder(id, body) {
   try {
-    const res = await http.post('/api/admin/orders', body)
+    const res = await http.put(`/api/admin/orders/${encodeURIComponent(id)}`, body)
     return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminDeleteOrder(id) {
+  try {
+    const res = await http.delete(`/api/admin/orders/${encodeURIComponent(id)}`)
+    return res.data || {}
   } catch (error) {
     throw new Error(parseError(error))
   }

@@ -11,13 +11,24 @@ class Product extends Model
 
     protected $collection = 'products';
 
+    public function __construct(array $attributes = [])
+    {
+        parent::__construct($attributes);
+        $this->collection = (string) env('MONGODB_PRODUCTS_COLLECTION', 'products');
+    }
+
     protected $fillable = [
         'sku',
+        'model',
         'name',
         'description',
         'price',
+        'category_id',
         'category',
+        'images',
         'image_url',
+        'specs',
+        'stock',
         'stock_quantity',
         'section',
         'badge',
@@ -38,6 +49,9 @@ class Product extends Model
     {
         return [
             'price' => 'float',
+            'images' => 'array',
+            'specs' => 'array',
+            'stock' => 'integer',
             'stock_quantity' => 'integer',
             'rating' => 'float',
             'catalog_sort_order' => 'integer',
@@ -51,6 +65,23 @@ class Product extends Model
             $raw = $product->image_url;
             if (is_string($raw) && strtolower(trim($raw)) === 'default') {
                 $product->image_url = null;
+            }
+
+            $images = is_array($product->images) ? $product->images : [];
+            $images = array_values(array_filter(array_map(static fn ($u) => is_string($u) ? trim($u) : '', $images)));
+            if ($product->image_url && ! in_array($product->image_url, $images, true)) {
+                array_unshift($images, $product->image_url);
+            }
+            if ($images !== []) {
+                $product->image_url = $images[0];
+            }
+            $product->images = $images;
+
+            if (! is_numeric($product->stock) && is_numeric($product->stock_quantity)) {
+                $product->stock = (int) $product->stock_quantity;
+            }
+            if (! is_numeric($product->stock_quantity) && is_numeric($product->stock)) {
+                $product->stock_quantity = (int) $product->stock;
             }
 
             if (! self::imageUrlPassesPolicy($product->image_url)) {
@@ -75,6 +106,10 @@ class Product extends Model
         $lower = strtolower($trimmed);
         if (in_array($lower, ['default', 'null', 'none', 'placeholder', 'n/a'], true)) {
             return false;
+        }
+
+        if (str_starts_with($trimmed, '/images/products/')) {
+            return (bool) preg_match('/^\/images\/products\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg)$/i', $trimmed);
         }
 
         if (filter_var($trimmed, FILTER_VALIDATE_URL) === false) {

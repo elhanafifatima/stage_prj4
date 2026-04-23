@@ -92,6 +92,7 @@ const PAGE_SIZE = 4
 export default function AdminInventory() {
   const { showToast } = useToast()
   const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
   const [search, setSearch] = useState('')
   const [page, setPage] = useState(1)
@@ -100,14 +101,20 @@ export default function AdminInventory() {
   useEffect(() => {
     let c = false
     ;(async () => {
+      setLoading(true)
+      setError(null)
       try {
         const data = await fetchProducts()
         if (!c) {
-          setProducts(data)
+          setProducts(Array.isArray(data) ? data : [])
         }
       } catch (e) {
         if (!c) {
           setError(e.message)
+        }
+      } finally {
+        if (!c) {
+          setLoading(false)
         }
       }
     })()
@@ -180,6 +187,15 @@ export default function AdminInventory() {
 
       {error ? <p className="mb-6 text-sm text-red-400">{error}</p> : null}
 
+      {loading ? (
+        <div className="mb-10 flex flex-col items-center justify-center gap-4 py-16" role="status" aria-live="polite">
+          <div className="h-10 w-10 animate-spin rounded-full border-2 border-white/15 border-t-red-500" />
+          <p className="text-sm" style={{ color: muted }}>
+            Loading inventory from the API…
+          </p>
+        </div>
+      ) : (
+        <>
       <div className="mb-8 grid gap-5 lg:grid-cols-2">
         {!alertDismissed && criticalSurveillance.length > 0 ? (
           <div
@@ -384,6 +400,8 @@ export default function AdminInventory() {
           </div>
         </div>
       </div>
+        </>
+      )}
 
     </div>
   )

@@ -10,19 +10,25 @@ import Footer from '../components/Footer.jsx'
 
 export default function Home() {
   const [products, setProducts] = useState([])
+  const [loading, setLoading] = useState(true)
   const [err, setErr] = useState(null)
 
   useEffect(() => {
     let cancelled = false
     ;(async () => {
+      setLoading(true)
       try {
         const data = await fetchProducts()
         if (!cancelled) {
-          setProducts(data)
+          setProducts(Array.isArray(data) ? data : [])
         }
       } catch (e) {
         if (!cancelled) {
           setErr(e.message)
+        }
+      } finally {
+        if (!cancelled) {
+          setLoading(false)
         }
       }
     })()
@@ -41,6 +47,11 @@ export default function Home() {
     <div className="min-h-screen bg-black text-white">
       <Hero />
       <BrandBar />
+      {loading ? (
+        <div className="flex justify-center border-b border-white/5 py-8" role="status" aria-live="polite">
+          <div className="h-8 w-8 animate-spin rounded-full border-2 border-white/15 border-t-red-500" />
+        </div>
+      ) : null}
       {err ? (
         <div className="border-b border-red-600/30 bg-red-950/40 px-6 py-3 text-center text-sm text-red-200">
           API: {err} — start Laravel and MongoDB, then run{' '}

@@ -1,69 +1,192 @@
-import { useState } from 'react'
+import { memo, useEffect, useRef, useState } from 'react'
+import { postChatbotMessage } from '../api/chatbotApi.js'
 import { PL } from '../theme/precisionLens.js'
 
-const CHAT_URL = import.meta.env.VITE_CHATBOT_URL || 'http://127.0.0.1:5000'
-
-function fallbackReply(message) {
-  const text = String(message || '').toLowerCase()
-  if (text.includes('price') || text.includes('cost')) {
-    return 'You can find current pricing on each product card in Catalog. I can also help you compare models by budget.'
+function looksLikeRandomConsonants(text) {
+  if (text.length < 8) {
+    return false
   }
-  if (text.includes('stock') || text.includes('available') || text.includes('availability')) {
-    return 'Stock is shown per product and updates from our live inventory. Tell me the SKU or product name and I can guide you.'
+  const words = text.toLowerCase().match(/[a-zA-Zà-ÿ]{3,}/g) || []
+  if (!words.length) {
+    return false
   }
-  if (text.includes('ship') || text.includes('delivery')) {
-    return 'Standard shipping is free and express is available at checkout. Delivery timing is displayed before payment.'
-  }
-  if (text.includes('return') || text.includes('refund')) {
-    return 'For returns and refunds, please open the Support page and include your order number so the team can assist quickly.'
-  }
-  if (text.includes('order') || text.includes('checkout') || text.includes('buy')) {
-    return 'To place an order, sign in, add products to cart, then complete checkout. I can help with any checkout step.'
-  }
-  return 'I can help with products, pricing, stock availability, shipping, and orders. What would you like to do?'
+  const vowels = /[aeiouyàáâãäåæéèêëìíîïòóôõöùúûü]/i
+  return words.every((w) => !vowels.test(w))
 }
+
+function formatMad(n) {
+  const v = Number(n)
+  if (!Number.isFinite(v)) return '—'
+  return `${v.toLocaleString('fr-FR', { maximumFractionDigits: 0 })} MAD`
+}
+
+const ProductCard = memo(function ProductCard({ product }) {
+  if (!product?.name) return null
+  const img = product.image || product.image_url
+  const desc = (product.description || '').trim()
+  const short = desc.length > 220 ? `${desc.slice(0, 220)}…` : desc
+  const stock = product.stock_quantity ?? product.stock ?? 0
+
+  return (
+    <div className="mt-2 overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
+      {img ? (
+        <div className="relative aspect-[16/10] w-full bg-black">
+          <img
+            src={img}
+            alt={product.name}
+            className="h-full w-full object-contain"
+            loading="lazy"
+            onError={(e) => {
+              e.currentTarget.style.display = 'none'
+            }}
+          />
+        </div>
+      ) : null}
+      <div className="space-y-1.5 p-3">
+        <p className="text-xs font-black uppercase tracking-wide text-white">{product.name}</p>
+        {product.sku ? (
+          <p className="font-mono text-[10px] text-white/45">SKU {product.sku}</p>
+        ) : null}
+        <p className="text-sm font-bold tabular-nums" style={{ color: PL.red }}>
+          {formatMad(product.price)}
+        </p>
+        <p className="text-[10px] font-bold uppercase tracking-wider text-white/50">
+          Stock: {stock} {stock === 1 ? 'unit' : 'units'}
+        </p>
+        {short ? <p className="text-xs leading-relaxed text-white/65">{short}</p> : null}
+      </div>
+    </div>
+  )
+})
 
 export default function ChatWidget() {
   const [open, setOpen] = useState(false)
   const [input, setInput] = useState('')
   const [messages, setMessages] = useState([
-    { role: 'bot', text: 'Need help choosing the right camera? Chat with our specialist.' },
+    {
+      role: 'bot',
+      text: 'Ask for a product or price — answers use live catalog data. Try “show all products” to browse.',
+      product: null,
+      products: [],
+      catalog_total: null,
+    },
   ])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState(null)
+  const sendTimerRef = useRef(null)
 
-  const send = async () => {
-    const text = input.trim()
-    if (!text || loading) {
+  useEffect(() => {
+    return () => {
+      if (sendTimerRef.current) {
+        clearTimeout(sendTimerRef.current)
+      }
+    }
+  }, [])
+
+  const dispatchMessage = async (rawText) => {
+    const text = String(rawText || '').trim()
+    if (!text) {
+      return
+    }
+    const letters = text.replace(/[^a-zA-ZÀ-ÿ]/g, '').length
+    if (letters < 2 && text.length < 8) {
+      setError(null)
+      setMessages((m) => [
+        ...m,
+        { role: 'user', text, product: null, products: [], catalog_total: null },
+        {
+          role: 'bot',
+          text: 'Please write a few words with letters — not only numbers.',
+          product: null,
+          products: [],
+          catalog_total: null,
+        },
+      ])
+      setInput('')
+      return
+    }
+    if (/^[\d\s.,:;+\-*/_=]+$/.test(text)) {
+      setError(null)
+      setMessages((m) => [
+        ...m,
+        { role: 'user', text, product: null, products: [], catalog_total: null },
+        {
+          role: 'bot',
+          text: 'That looks like numbers only. Ask in plain language about a product or price.',
+          product: null,
+          products: [],
+          catalog_total: null,
+        },
+      ])
+      setInput('')
+      return
+    }
+    if (looksLikeRandomConsonants(text)) {
+      setError(null)
+      setMessages((m) => [
+        ...m,
+        { role: 'user', text, product: null, products: [], catalog_total: null },
+        {
+          role: 'bot',
+          text: 'Please use real words (for example “price of Sentinel” or “wide angle lens”).',
+          product: null,
+          products: [],
+          catalog_total: null,
+        },
+      ])
+      setInput('')
       return
     }
     setError(null)
-    setMessages((m) => [...m, { role: 'user', text }])
-    setInput('')
+    setMessages((m) => [...m, { role: 'user', text, product: null, products: [], catalog_total: null }])
     setLoading(true)
     try {
-      const res = await fetch(`${CHAT_URL}/chat`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ message: text }),
-      })
-      if (!res.ok) {
-        throw new Error('Chat service unavailable')
-      }
-      const data = await res.json()
-      setMessages((m) => [...m, { role: 'bot', text: data.reply?.trim() || fallbackReply(text) }])
-    } catch (e) {
-      setError(e.message)
+      const data = await postChatbotMessage(text)
+      const reply = data.response || 'No response from assistant.'
+      const showProducts = Array.isArray(data.products) && data.products.length > 0 ? data.products : []
+      const primary = data.product && data.product.name ? data.product : showProducts[0] || null
       setMessages((m) => [
         ...m,
         {
           role: 'bot',
-          text: 'I could not reach the specialist service. Start the Flask chatbot on port 5000.',
+          text: reply,
+          product: primary,
+          products: showProducts,
+          catalog_total: data.catalog_total ?? null,
+        },
+      ])
+    } catch (e) {
+      const msg = e.message || 'Request failed'
+      setError(msg)
+      setMessages((m) => [
+        ...m,
+        {
+          role: 'bot',
+          text: msg,
+          product: null,
+          products: [],
+          catalog_total: null,
         },
       ])
     } finally {
       setLoading(false)
     }
+  }
+
+  const send = (forcedText = null) => {
+    if (loading) return
+    const text = forcedText == null ? input.trim() : String(forcedText).trim()
+    if (!text) return
+    if (forcedText == null) {
+      setInput('')
+    }
+    if (sendTimerRef.current) {
+      clearTimeout(sendTimerRef.current)
+    }
+    sendTimerRef.current = setTimeout(() => {
+      dispatchMessage(text)
+      sendTimerRef.current = null
+    }, 80)
   }
 
   return (
@@ -91,7 +214,7 @@ export default function ChatWidget() {
       ) : null}
 
       {open ? (
-        <div className="flex h-[420px] w-[min(100vw-2rem,360px)] flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0a] shadow-2xl">
+        <div className="flex h-[min(85vh,520px)] w-[min(100vw-2rem,380px)] flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0a] shadow-2xl">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
             <span className="text-sm font-black uppercase tracking-wide text-white">VisionSecur Assistant</span>
             <button type="button" onClick={() => setOpen(false)} className="text-white/50 hover:text-white" aria-label="Close">
@@ -101,20 +224,54 @@ export default function ChatWidget() {
             </button>
           </div>
           <div className="flex-1 space-y-3 overflow-y-auto px-4 py-4 text-sm">
-            {messages.map((msg, i) => (
-              <div
-                key={i}
-                className={
-                  msg.role === 'user'
-                    ? 'ml-8 rounded-lg px-3 py-2 text-white'
-                    : 'mr-6 rounded-lg bg-[#121212] px-3 py-2 text-white/85'
-                }
-                style={msg.role === 'user' ? { backgroundColor: 'rgba(220,38,38,0.2)' } : undefined}
+            <div className="flex items-center gap-2">
+              <button
+                type="button"
+                onClick={() => send('show all products')}
+                disabled={loading}
+                className="rounded-full border border-white/20 px-3 py-1 text-[10px] font-black uppercase tracking-wide text-white/80 hover:bg-white/5 disabled:opacity-50"
               >
-                {msg.text}
+                Show All Products
+              </button>
+            </div>
+            {messages.map((msg, i) => (
+              <div key={i}>
+                <div
+                  className={
+                    msg.role === 'user'
+                      ? 'ml-6 rounded-lg px-3 py-2 text-white'
+                      : 'mr-4 rounded-lg bg-[#121212] px-3 py-2 text-white/90'
+                  }
+                  style={msg.role === 'user' ? { backgroundColor: 'rgba(220,38,38,0.2)' } : undefined}
+                >
+                  <p className="whitespace-pre-wrap leading-snug">{msg.text}</p>
+                </div>
+                {msg.role === 'bot' &&
+                (msg.catalog_total != null && msg.catalog_total > 0 ? (
+                  <p className="mr-4 mt-1 text-[10px] font-bold uppercase tracking-wider text-white/40">
+                    {msg.catalog_total} products in catalog
+                    {msg.products?.length > 0 && msg.catalog_total > msg.products.length
+                      ? ` · showing ${msg.products.length}`
+                      : ''}
+                  </p>
+                ) : null)}
+                {msg.role === 'bot' ? (
+                  <div className="mr-4 mt-2 max-h-[min(52vh,400px)] space-y-2 overflow-y-auto overscroll-contain pr-1">
+                    {(msg.products?.length ? msg.products : msg.product ? [msg.product] : []).map((p) => (
+                      <ProductCard key={String(p.id || p.sku || p.name)} product={p} />
+                    ))}
+                  </div>
+                ) : null}
               </div>
             ))}
-            {loading ? <p className="text-xs text-white/40">Thinking…</p> : null}
+            {loading ? (
+              <div className="mr-4 inline-flex items-center gap-2 rounded-lg bg-[#121212] px-3 py-2 text-xs text-white/70">
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/70 [animation-delay:-0.2s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/70 [animation-delay:-0.1s]" />
+                <span className="h-1.5 w-1.5 animate-bounce rounded-full bg-white/70" />
+                <span>Assistant is typing</span>
+              </div>
+            ) : null}
             {error ? <p className="text-xs text-red-400">{error}</p> : null}
           </div>
           <div className="flex gap-2 border-t border-white/10 p-3">
@@ -122,7 +279,7 @@ export default function ChatWidget() {
               value={input}
               onChange={(e) => setInput(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && send()}
-              placeholder="Ask about optics, stock…"
+              placeholder="e.g. price of Sentinel camera…"
               className="flex-1 rounded-lg border border-white/15 bg-black px-3 py-2 text-sm text-white placeholder:text-white/35 focus:border-red-600/50 focus:outline-none"
             />
             <button

@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="800" height="600" viewBox="0 0 800 600">
+  <rect width="800" height="600" fill="#101010"/>
+  <rect x="130" y="170" width="540" height="280" rx="20" fill="#1e1e1e" stroke="#2d2d2d" stroke-width="6"/>
+  <circle cx="400" cy="310" r="90" fill="#0f172a" stroke="#9ca3af" stroke-width="10"/>
+  <circle cx="400" cy="310" r="52" fill="#1d4ed8"/>
+  <rect x="200" y="130" width="120" height="45" rx="8" fill="#333"/>
+  <text x="400" y="520" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" fill="#d1d5db">
+    VisionSecur Product
+  </text>
+</svg>

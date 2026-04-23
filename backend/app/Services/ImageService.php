@@ -35,7 +35,7 @@ final class ImageService
      *
      * @return list<string>
      */
-    public function fetchCandidateUrlsForProduct(Product $product, int $openversePages = 4): array
+    public function fetchCandidateUrlsForProduct(Product $product, int $openversePages = 6): array
     {
         $queries = $this->mapper->searchQueries($product);
         $merged = [];
@@ -121,7 +121,20 @@ final class ImageService
      */
     public function urlHeuristicOffTopic(string $url): bool
     {
-        return (bool) preg_match('/cake|birthday|wedding|cupcake|dessert|recipe|foodie|baby.?shower/i', strtolower($url));
+        $l = strtolower($url);
+
+        return (bool) preg_match(
+            '/cake|birthday|wedding|cupcake|dessert|recipe|foodie|baby.?shower|christmas.?tree|'
+            .'clothing|apparel|fashion|footwear|sneaker|jeans|t-?shirt|dress|wardrobe|textile|'
+            .'\\bbook\\b|novel|paperback|bookshelf|library|magazine\\b|'
+            .'makeup|cosmetic|lipstick|manicure|pedicure|hairstyle|'
+            .'yoga.?mat|gym.?wear|sportswear|runway|lingerie|'
+            .'\\bpet\\b|puppy|kitten|\\bcat\\b|dog\\b|horse|livestock|'
+            .'golf|surfing|skiing|beach.?volleyball|'
+            .'sunset\\b|landscape\\b|mountain\\ ?peak|flower\\b|garden\\ ?rose|'
+            .'wheat\\ ?field|vineyard|winery/i',
+            $l,
+        );
     }
 
     public function validateImageUrl(string $url): bool
@@ -515,7 +528,11 @@ final class ImageService
         }
 
         return (bool) preg_match(
-            '/\b(birthday|wedding|groom|bride|cupcake|\bcake\b|dessert|recipe|bakery|food blog|baby shower|christmas tree|easter egg|puppy|kitten|makeup tutorial|nail art)\b/u',
+            '/\b(birthday|wedding|groom|bride|cupcake|\bcake\b|dessert|recipe|bakery|food blog|baby shower|christmas tree|easter egg|puppy|kitten|makeup tutorial|nail art|'
+            .'fashion|runway|clothing|apparel|jeans|t-?shirt|sneakers?|footwear|dress|lingerie|textile|'
+            .'novel|paperback|bookshelf|library|book club|'
+            .'yoga|pilates|gym wear|sportswear|athleisure|'
+            .'pet\b|dog\b|\bcat\b|golf\b|surfing|flower\b|sunset\b|vineyard)\b/u',
             $t,
         );
     }

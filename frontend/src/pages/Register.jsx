@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useNavigate } from 'react-router-dom'
 import { useClientAccount } from '../context/ClientAccountContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
+import { humanTextError } from '../lib/formValidation.js'
 
 import { PL } from '../theme/precisionLens.js'
 
@@ -59,8 +60,13 @@ export default function Register() {
     if (submitting) {
       return
     }
-    if (!fullName.trim() || !email.trim()) {
-      showToast('Please enter your full name and email.', 'error')
+    const nameErr = humanTextError(fullName, 2)
+    if (nameErr || !fullName.trim()) {
+      showToast(nameErr || 'Please enter your full name.', 'error')
+      return
+    }
+    if (!email.trim()) {
+      showToast('Please enter your email.', 'error')
       return
     }
     const normalizedEmail = email.trim().toLowerCase()

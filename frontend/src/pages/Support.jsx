@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useToast } from '../context/ToastContext.jsx'
+import { humanTextError } from '../lib/formValidation.js'
 
 import { PL } from '../theme/precisionLens.js'
 
@@ -42,10 +43,29 @@ export default function Support() {
   const [email, setEmail] = useState('')
   const [inquiryType, setInquiryType] = useState('lens_calibration')
   const [message, setMessage] = useState('')
+  const [errors, setErrors] = useState({})
 
   const handleSubmit = (e) => {
     e.preventDefault()
+    const next = {}
+    const ne = humanTextError(name, 2)
+    if (ne || !name.trim()) next.name = ne || 'Name is required.'
+    if (!email.trim() || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+      next.email = 'Valid email is required.'
+    }
+    const me = humanTextError(message, 4)
+    if (me || !message.trim() || message.trim().length < 8) {
+      next.message = me || 'Please write at least a short sentence (not numbers only).'
+    }
+    if (/^[\d\s.,:;+\-*/_=]+$/.test(message.trim())) {
+      next.message = 'Use words in your message, not only numbers.'
+    }
+    setErrors(next)
+    if (Object.keys(next).length > 0) {
+      return
+    }
     showToast('Thanks — your inquiry was received (demo).', 'info')
+    setErrors({})
   }
 
   return (
@@ -53,7 +73,7 @@ export default function Support() {
       <main className="mx-auto max-w-7xl px-6 py-14 md:px-10 md:py-20">
         <header className="max-w-3xl">
           <h1 className="text-4xl font-bold tracking-tight md:text-5xl lg:text-6xl">
-            Connect with <span style={{ color: cyan }}>Precision.</span>
+            Connect with <span style={{ color: cyan }}>VisionSecur.</span>
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-relaxed md:text-lg" style={{ color: muted }}>
             Whether you&apos;re calibrating high-end sensors or seeking support for professional cinematography, our
@@ -82,11 +102,15 @@ export default function Support() {
                     id="sup-name"
                     type="text"
                     value={name}
-                    onChange={(e) => setName(e.target.value)}
+                    onChange={(e) => {
+                      setName(e.target.value)
+                      if (errors.name) setErrors((x) => ({ ...x, name: undefined }))
+                    }}
                     placeholder="Dr. Julian Vane"
                     className={inputCls}
                     style={{ backgroundColor: '#0d0d0f' }}
                   />
+                  {errors.name ? <p className="mt-1 text-xs text-red-400">{errors.name}</p> : null}
                 </div>
                 <div>
                   <label htmlFor="sup-email" className="text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: muted }}>
@@ -96,11 +120,15 @@ export default function Support() {
                     id="sup-email"
                     type="email"
                     value={email}
-                    onChange={(e) => setEmail(e.target.value)}
+                    onChange={(e) => {
+                      setEmail(e.target.value)
+                      if (errors.email) setErrors((x) => ({ ...x, email: undefined }))
+                    }}
                     placeholder="vane@visionsecur.tech"
                     className={inputCls}
                     style={{ backgroundColor: '#0d0d0f' }}
                   />
+                  {errors.email ? <p className="mt-1 text-xs text-red-400">{errors.email}</p> : null}
                 </div>
                 <div>
                   <label htmlFor="sup-type" className="text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: muted }}>
@@ -133,11 +161,15 @@ export default function Support() {
                     id="sup-msg"
                     rows={5}
                     value={message}
-                    onChange={(e) => setMessage(e.target.value)}
+                    onChange={(e) => {
+                      setMessage(e.target.value)
+                      if (errors.message) setErrors((x) => ({ ...x, message: undefined }))
+                    }}
                     placeholder="Please describe the optical requirements or technical challenge..."
                     className={`${inputCls} resize-y min-h-[140px]`}
                     style={{ backgroundColor: '#0d0d0f' }}
                   />
+                  {errors.message ? <p className="mt-1 text-xs text-red-400">{errors.message}</p> : null}
                 </div>
                 <button
                   type="submit"

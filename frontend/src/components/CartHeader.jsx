@@ -68,8 +68,8 @@ function catalogCls(active) {
 function Logo({ className = '' }) {
   return (
     <span className={`font-black tracking-tight ${className}`}>
-      <span style={{ color: PL.red }}>PRECISION</span>
-      <span className="text-white"> LENS</span>
+      <span className="text-white">Vision</span>
+      <span style={{ color: PL.red }}>Secur</span>
     </span>
   )
 }
@@ -120,11 +120,11 @@ export default function CartHeader() {
   const catalogActive = (id) => pathname === '/catalog' && cat === id
 
   const navItems = [
-    { to: '/catalog?cat=cine_lenses', label: 'Lenses', catalogId: 'cine_lenses' },
-    { to: '/catalog?cat=surveillance_cameras', label: 'Cameras', catalogId: 'surveillance_cameras' },
-    { to: '/catalog?cat=sensor_modules', label: 'Sensors', catalogId: 'sensor_modules' },
-    { to: '/catalog', label: 'Optics', opticsRoot: true },
-    { to: '/support', label: 'Support', end: false },
+    { to: '/catalog?cat=cine_lenses', label: 'Cinema lenses', catalogId: 'cine_lenses' },
+    { to: '/catalog?cat=surveillance_cameras', label: 'Surveillance cameras', catalogId: 'surveillance_cameras' },
+    { to: '/catalog?cat=sensor_modules', label: 'Sensor modules', catalogId: 'sensor_modules' },
+    { to: '/catalog', label: 'All products', opticsRoot: true },
+    { to: '/support', label: 'Customer support', end: false },
     { to: '/about', label: 'About', end: false },
   ]
 

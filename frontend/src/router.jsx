@@ -27,6 +27,7 @@ import AdminLogin from './pages/AdminLogin.jsx'
 import AdminProductEdit from './pages/AdminProductEdit.jsx'
 import AdminWarehouseMap from './pages/AdminWarehouseMap.jsx'
 import AdminOrders from './pages/AdminOrders.jsx'
+import AdminAnalytics from './pages/AdminAnalytics.jsx'
 import RequireAdmin from './components/RequireAdmin.jsx'
 import RequireClient from './components/RequireClient.jsx'
 
@@ -84,6 +85,7 @@ export const router = createBrowserRouter([
     ),
     children: [
       { index: true, element: <AdminDashboard /> },
+      { path: 'analytics', element: <AdminAnalytics /> },
       { path: 'orders', element: <AdminOrders /> },
       { path: 'stock', element: <AdminStock /> },
       { path: 'alerts', element: <AdminAlerts /> },

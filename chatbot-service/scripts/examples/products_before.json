@@ -1,0 +1,17 @@
+[
+  {
+    "name": "Sentinel 4K Pro Camera",
+    "price": 1899,
+    "category": "camera"
+  },
+  {
+    "name": "Prime Lens Series 24mm",
+    "price": 849,
+    "category": "electronics"
+  },
+  {
+    "name": "NightVision Hub",
+    "price": 1299,
+    "category": "electronics"
+  }
+]

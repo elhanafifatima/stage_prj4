@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { fetchCatalogProducts } from '../api/catalog.js'
+import { fetchProducts } from '../api/products.js'
 import ProductImage from './ProductImage.jsx'
 import { PL } from '../theme/precisionLens.js'
 
@@ -12,9 +12,11 @@ export default function TrendingSection() {
     let c = false
     ;(async () => {
       try {
-        const data = await fetchCatalogProducts()
+        const data = await fetchProducts()
         if (!c) {
-          setItems(Array.isArray(data) ? data.slice(0, 6) : [])
+          const list = Array.isArray(data) ? data : []
+          const sorted = [...list].sort((a, b) => (Number(b.rating) || 0) - (Number(a.rating) || 0))
+          setItems(sorted.slice(0, 6))
         }
       } catch (e) {
         if (!c) {

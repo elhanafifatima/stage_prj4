@@ -3,8 +3,9 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
-use App\Models\Client;
 use App\Models\ShopCart;
+use App\Models\User;
+use App\Rules\HumanText;
 use Illuminate\Http\Request;
 
 class CartController extends Controller
@@ -40,7 +41,7 @@ class CartController extends Controller
             'guest_key' => ['nullable', 'string', 'max:80'],
             'lines' => ['required', 'array'],
             'lines.*.id' => ['required', 'string'],
-            'lines.*.name' => ['required', 'string'],
+            'lines.*.name' => ['required', 'string', 'max:300', new HumanText(2)],
             'lines.*.sku' => ['nullable', 'string'],
             'lines.*.image_url' => ['nullable', 'string'],
             'lines.*.quantity' => ['required', 'integer', 'min:0'],
@@ -56,7 +57,7 @@ class CartController extends Controller
 
         $this->assertClientCartAccess($request, $clientId);
 
-        if ($clientId && ! Client::find($clientId)) {
+        if ($clientId && ! User::find($clientId)) {
             abort(404, 'Client not found');
         }
 
@@ -70,13 +71,16 @@ class CartController extends Controller
 
         if ($clientId) {
             $cart->client_id = $clientId;
+            $cart->guest_key = null;
         }
         if ($guestKey) {
             $cart->guest_key = $guestKey;
         }
 
         $cart->lines = $lines;
-        $cart->save();
+        if (! $cart->save()) {
+            abort(500, 'Could not save cart.');
+        }
 
         return [
             'lines' => $cart->lines,
@@ -100,7 +104,7 @@ class CartController extends Controller
         }
     }
 
-    private function clientFromBearer(Request $request): ?Client
+    private function clientFromBearer(Request $request): ?User
     {
         try {
             $user = auth('api')->user();
@@ -108,7 +112,7 @@ class CartController extends Controller
             $user = null;
         }
 
-        return $user instanceof Client ? $user : null;
+        return $user instanceof User ? $user : null;
     }
 
     private function resolveCart(?string $clientId, ?string $guestKey, bool $forWrite = false): ?ShopCart

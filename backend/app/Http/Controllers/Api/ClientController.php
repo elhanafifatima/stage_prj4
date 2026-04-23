@@ -4,8 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Client;
+use App\Models\User;
+use App\Rules\HumanText;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -15,24 +19,32 @@ class ClientController extends Controller
 {
     public function store(Request $request)
     {
+        Log::info($request->all());
+        Log::info('api.register.payload', $request->except(['password']));
+
+        $displayFromName = trim((string) $request->input('name'));
+        $displayFromField = trim((string) $request->input('displayName'));
+        $displayName = $displayFromField !== '' ? $displayFromField : $displayFromName;
+
         $request->merge([
-            'displayName' => trim((string) $request->input('displayName')),
+            'displayName' => $displayName,
             'email' => strtolower(trim((string) $request->input('email'))),
         ]);
 
         $validated = $request->validate([
-            'displayName' => ['required', 'string', 'max:200'],
-            'email' => ['required', 'email', 'max:255', Rule::unique(Client::class, 'email')],
+            'displayName' => ['required', 'string', 'max:200', new HumanText(2)],
+            'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')],
             'password' => ['required', 'string', 'min:6'],
         ]);
 
-        if (Client::query()->where('email', $validated['email'])->exists()) {
+        if (User::query()->where('email', $validated['email'])->exists()) {
             throw ValidationException::withMessages([
                 'email' => ['This email is already registered.'],
             ]);
         }
 
-        $client = Client::create([
+        $client = User::create([
+            'name' => $validated['displayName'],
             'display_name' => $validated['displayName'],
             'email' => $validated['email'],
             'password' => Hash::make($validated['password']),
@@ -44,6 +56,9 @@ class ClientController extends Controller
             'refresh_token' => null,
             'refresh_token_expires_at' => null,
         ]);
+
+        Log::info('api.register.saved', ['id' => (string) $client->getKey(), 'email' => $client->email]);
+
         $tokens = $this->issueTokens($client);
 
         return response()->json(array_merge($this->transform($client), $tokens), 201);
@@ -61,7 +76,7 @@ class ClientController extends Controller
         ]);
 
         $email = strtolower($validated['email']);
-        $client = Client::query()->where('email', $email)->where('role', 'client')->first();
+        $client = User::query()->where('email', $email)->where('role', 'client')->first();
         $adminEmails = array_map('strtolower', config('optic.admin_emails', []));
         $isStaffEmail = $adminEmails !== [] && in_array($email, $adminEmails, true);
 
@@ -78,7 +93,7 @@ class ClientController extends Controller
         $client->save();
         $tokens = $this->issueTokens($client);
 
-        return array_merge($this->transform($client), $tokens);
+        return response()->json(array_merge($this->transform($client), $tokens));
     }
 
     public function logout(Request $request)
@@ -111,7 +126,7 @@ class ClientController extends Controller
         ]);
 
         /** @var Client|null $client */
-        $client = Client::find($validated['clientId']);
+        $client = User::find($validated['clientId']);
         if (! $client) {
             abort(401, 'Invalid refresh token');
         }
@@ -132,7 +147,7 @@ class ClientController extends Controller
 
     public function show(string $id)
     {
-        $client = Client::query()->where('_id', $id)->where('role', 'client')->first();
+        $client = User::query()->where('_id', $id)->where('role', 'client')->first();
         if (! $client) {
             abort(404);
         }
@@ -142,13 +157,13 @@ class ClientController extends Controller
 
     public function update(Request $request, string $id)
     {
-        $client = Client::query()->where('_id', $id)->where('role', 'client')->first();
+        $client = User::query()->where('_id', $id)->where('role', 'client')->first();
         if (! $client) {
             abort(404);
         }
 
         $validated = $request->validate([
-            'displayName' => ['sometimes', 'string', 'max:200'],
+            'displayName' => ['sometimes', 'string', 'max:200', new HumanText(2)],
             'tier' => ['sometimes', 'string', 'max:100'],
             'recentViews' => ['sometimes', 'array'],
             'activities' => ['sometimes', 'array'],
@@ -157,6 +172,7 @@ class ClientController extends Controller
 
         if (array_key_exists('displayName', $validated)) {
             $client->display_name = $validated['displayName'];
+            $client->name = $validated['displayName'];
         }
         if (array_key_exists('tier', $validated)) {
             $client->tier = $validated['tier'];
@@ -178,18 +194,55 @@ class ClientController extends Controller
 
     public function adminIndex()
     {
-        return Client::query()
-            ->where('role', 'client')
-            ->orderByDesc('created_at')
-            ->get()
-            ->map(fn (Client $c) => $this->transform($c));
+        $rows = collect();
+
+        $rows = $rows->concat(
+            User::query()
+                ->where(function ($q) {
+                    $q->where('role', 'client')->orWhereNull('role');
+                })
+                ->orderByDesc('created_at')
+                ->get()
+                ->map(fn (Client $c) => $this->transform($c))
+        );
+
+        try {
+            $legacyRows = DB::connection('mongodb')
+                ->table('clients')
+                ->orderBy('created_at', 'desc')
+                ->get();
+            $rows = $rows->concat($legacyRows->map(function ($row) {
+                $id = (string) ($row->_id ?? $row->id ?? '');
+                return [
+                    'id' => $id,
+                    'name' => (string) ($row->name ?? $row->display_name ?? ''),
+                    'displayName' => (string) ($row->display_name ?? $row->name ?? ''),
+                    'email' => (string) ($row->email ?? ''),
+                    'tier' => (string) ($row->tier ?? 'Professional'),
+                    'role' => (string) ($row->role ?? 'client'),
+                    'createdAt' => $row->created_at ?? null,
+                    'lastLoginAt' => $row->last_login_at ?? null,
+                    'recentViews' => is_array($row->recent_views ?? null) ? $row->recent_views : [],
+                    'activities' => is_array($row->activities ?? null) ? $row->activities : [],
+                    'reorderPrefs' => is_array($row->reorder_prefs ?? null) ? $row->reorder_prefs : ['enabled' => false, 'intervalDays' => 60],
+                ];
+            }));
+        } catch (\Throwable $e) {
+            Log::debug('Legacy clients collection not readable', ['error' => $e->getMessage()]);
+        }
+
+        return $rows
+            ->filter(fn (array $row) => $row['email'] !== '')
+            ->unique(fn (array $row) => strtolower($row['email']))
+            ->values();
     }
 
     private function transform(Client $c): array
     {
         return [
             'id' => (string) $c->_id,
-            'displayName' => $c->display_name,
+            'name' => $c->name ?? $c->display_name,
+            'displayName' => $c->display_name ?? $c->name,
             'email' => $c->email,
             'tier' => $c->tier ?? 'Professional',
             'role' => $c->role ?? 'client',

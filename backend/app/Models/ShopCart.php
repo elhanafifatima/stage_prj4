@@ -10,6 +10,12 @@ class ShopCart extends Model
 
     protected $collection = 'carts';
 
+    public function __construct(array $attributes = [])
+    {
+        parent::__construct($attributes);
+        $this->collection = (string) env('MONGODB_CARTS_COLLECTION', 'carts');
+    }
+
     protected $fillable = [
         'client_id',
         'guest_key',

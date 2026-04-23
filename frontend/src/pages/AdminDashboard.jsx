@@ -1,6 +1,15 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import { apiAdminClients, apiAdminOrders } from '../api/adminApi.js'
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
+import { apiAdminClients, apiAdminOrders, apiAdminOrderStats } from '../api/adminApi.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { VS } from '../theme/precisionLens.js'
 
@@ -123,6 +132,7 @@ export default function AdminDashboard() {
   const { showToast } = useToast()
   const [orders, setOrders] = useState([])
   const [clients, setClients] = useState([])
+  const [snapshot, setSnapshot] = useState(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState(null)
 
@@ -130,10 +140,15 @@ export default function AdminDashboard() {
     let cancel = false
     ;(async () => {
       try {
-        const [{ data: orderRows }, clientRows] = await Promise.all([apiAdminOrders({ per_page: 500 }), apiAdminClients()])
+        const [{ data: orderRows }, clientRows, stats] = await Promise.all([
+          apiAdminOrders({ per_page: 500 }),
+          apiAdminClients(),
+          apiAdminOrderStats(),
+        ])
         if (cancel) return
         setOrders(orderRows)
         setClients(clientRows)
+        setSnapshot(stats)
       } catch (e) {
         if (cancel) return
         setError(e?.message || 'Failed to load dashboard data')
@@ -147,16 +162,33 @@ export default function AdminDashboard() {
     }
   }, [showToast])
 
-  const totalRevenue = useMemo(() => orders.reduce((sum, o) => sum + (Number(o.total) || 0), 0), [orders])
-  const totalOrders = orders.length
+  const pendingFromList = useMemo(
+    () => orders.filter((o) => String(o.status || '').toLowerCase() !== 'delivered').length,
+    [orders],
+  )
+  const totalOrders = snapshot?.ordersTotal ?? orders.length
   const totalClients = clients.length
-  const pendingOrders = useMemo(() => orders.filter((o) => String(o.status || '').toLowerCase() !== 'delivered').length, [orders])
+  const pendingOrders = snapshot?.pendingShipments ?? pendingFromList
+  const productsTotal = snapshot?.productsTotal ?? 0
+  const monthlyRev = snapshot?.monthlyRevenue ?? 0
+  const revenueAllTime = snapshot?.revenueTotal ?? 0
+
+  const volumeChartData = useMemo(
+    () => [
+      { label: 'Products', value: productsTotal },
+      { label: 'Orders', value: totalOrders },
+      { label: 'Clients', value: totalClients },
+    ],
+    [productsTotal, totalOrders, totalClients],
+  )
 
   const tableRows = useMemo(
     () =>
       orders.slice(0, 8).map((o) => ({
         id: o.id,
-        name: o.shipTo?.fullName || o.customerName || 'Client order',
+        name: o.user?.name || o.shipTo?.fullName || o.customerName || 'Guest',
+        email: o.user?.email || o.shipTo?.email || 'guest@visionsecur.local',
+        phone: o.user?.phone || '—',
         sku: o.orderNumber || 'N/A',
         category: `${o.lines?.length || 0} line(s)`,
         stock: `$${Number(o.total || 0).toFixed(2)}`,
@@ -202,32 +234,85 @@ export default function AdminDashboard() {
       <section className="mb-10 grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           icon={<IconBoxTeal />}
-          title="Total Clients"
-          value={String(totalClients)}
-          sub={loading ? 'Loading…' : 'From MongoDB users collection'}
+          title="Catalog products"
+          value={String(productsTotal)}
+          sub={loading ? 'Loading…' : 'Live count from MongoDB'}
           subColor={accent}
         />
         <StatCard
           icon={<IconWalletPurple />}
-          title="Orders Revenue"
-          value={`$${totalRevenue.toFixed(2)}`}
-          sub={loading ? 'Loading…' : 'Sum of all order totals'}
+          title="Monthly revenue"
+          value={`$${Number(monthlyRev).toLocaleString('en-US', { maximumFractionDigits: 0 })}`}
+          sub={loading ? 'Loading…' : `All-time (non-canceled): $${Number(revenueAllTime).toFixed(0)}`}
           subColor="#A78BFA"
         />
         <StatCard
           icon={<IconWarningRed />}
-          title="Pending Orders"
+          title="Pending shipments"
           value={String(pendingOrders)}
-          sub="Orders requiring fulfillment"
+          sub="From fulfillment queue"
           subColor="#F87171"
         />
         <StatCard
           icon={<IconTruck />}
-          title="Total Orders"
+          title="Total orders"
           value={String(totalOrders)}
-          sub="Fetched from MongoDB"
+          sub="Recorded in MongoDB"
           subColor={muted}
         />
+      </section>
+
+      <section className="mb-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
+        <div className="rounded-xl border border-white/[0.06] p-5" style={{ backgroundColor: card }}>
+          <h2 className="text-sm font-semibold text-white">Volume overview</h2>
+          <p className="mt-1 text-xs" style={{ color: muted }}>
+            Products, orders, and registered clients
+          </p>
+          <div className="mt-4 h-64 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart data={volumeChartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                <XAxis dataKey="label" tick={{ fill: '#A1A1AA', fontSize: 11 }} axisLine={{ stroke: 'rgba(255,255,255,0.1)' }} />
+                <YAxis tick={{ fill: '#A1A1AA', fontSize: 11 }} axisLine={false} allowDecimals={false} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#1E1E1E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8 }}
+                  labelStyle={{ color: '#fff' }}
+                  itemStyle={{ color: accent }}
+                />
+                <Bar dataKey="value" fill={accent} radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+        </div>
+        <div className="rounded-xl border border-white/[0.06] p-5" style={{ backgroundColor: card }}>
+          <h2 className="text-sm font-semibold text-white">Revenue vs monthly goal</h2>
+          <p className="mt-1 text-xs" style={{ color: muted }}>
+            Progress uses the configured dashboard target
+          </p>
+          <div className="mt-4 h-64 w-full min-w-0">
+            <ResponsiveContainer width="100%" height="100%">
+              <BarChart
+                data={[
+                  { label: 'This month', value: Math.round(monthlyRev) },
+                  { label: 'Goal', value: Math.round(snapshot?.monthlyRevenueGoal ?? 330000) },
+                ]}
+                margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
+              >
+                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
+                <XAxis dataKey="label" tick={{ fill: '#A1A1AA', fontSize: 11 }} />
+                <YAxis tick={{ fill: '#A1A1AA', fontSize: 11 }} axisLine={false} />
+                <Tooltip
+                  contentStyle={{ backgroundColor: '#1E1E1E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8 }}
+                  formatter={(v) => [`$${Number(v).toLocaleString()}`, '']}
+                />
+                <Bar dataKey="value" fill="#A78BFA" radius={[6, 6, 0, 0]} />
+              </BarChart>
+            </ResponsiveContainer>
+          </div>
+          <p className="mt-3 text-xs" style={{ color: muted }}>
+            Goal progress: {snapshot?.monthlyRevenueProgressPct ?? 0}%
+          </p>
+        </div>
       </section>
 
       <section className="mb-10 grid grid-cols-1 gap-6 xl:grid-cols-5">
@@ -258,7 +343,7 @@ export default function AdminDashboard() {
                         <div>
                           <p className="font-medium text-white">{row.name}</p>
                           <p className="text-xs" style={{ color: muted }}>
-                            SKU: {row.sku}
+                            {row.email} {row.phone && row.phone !== '—' ? `· ${row.phone}` : ''}
                           </p>
                         </div>
                       </div>
@@ -324,27 +409,21 @@ export default function AdminDashboard() {
 
       <section className="mb-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="rounded-xl border border-white/[0.06] p-5" style={{ backgroundColor: card }}>
-          <h3 className="text-sm font-semibold text-white">Stock Utilization</h3>
-          <div className="mt-5 space-y-5">
-            {[
-              { label: 'Lenses', pct: 84 },
-              { label: 'Sensors', pct: 22 },
-              { label: 'Casings', pct: 61 },
-            ].map((b) => (
-              <div key={b.label}>
-                <div className="mb-1.5 flex justify-between text-xs" style={{ color: muted }}>
-                  <span>{b.label}</span>
-                  <span className="font-mono text-white">{b.pct}%</span>
-                </div>
-                <div className="h-2 overflow-hidden rounded-full bg-white/[0.06]">
-                  <div
-                    className="h-full rounded-full transition-all"
-                    style={{ width: `${b.pct}%`, backgroundColor: accent }}
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
+          <h3 className="text-sm font-semibold text-white">Operations snapshot</h3>
+          <ul className="mt-4 space-y-3 text-sm" style={{ color: muted }}>
+            <li className="flex justify-between gap-2">
+              <span>Orders today</span>
+              <span className="font-mono text-white">{snapshot?.ordersToday ?? '—'}</span>
+            </li>
+            <li className="flex justify-between gap-2">
+              <span>Pending overdue</span>
+              <span className="font-mono text-amber-400">{snapshot?.pendingOverdue ?? '—'}</span>
+            </li>
+            <li className="flex justify-between gap-2">
+              <span>Registered clients</span>
+              <span className="font-mono text-white">{totalClients}</span>
+            </li>
+          </ul>
         </div>
 
         <div className="rounded-xl border border-white/[0.06] p-6 text-center" style={{ backgroundColor: card }}>

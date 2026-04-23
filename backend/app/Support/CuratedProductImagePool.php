@@ -30,7 +30,12 @@ final class CuratedProductImagePool
                     }
                     $l = strtolower($u);
 
-                    return ! preg_match('/cake|birthday|wedding|cupcake|dessert|recipe|foodie|baby.?shower|christmas.?tree/i', $l);
+                    return ! preg_match(
+                        '/cake|birthday|wedding|cupcake|dessert|recipe|foodie|baby.?shower|christmas.?tree|'
+                        .'clothing|apparel|fashion|footwear|sneaker|jeans|t-?shirt|dress|wardrobe|'
+                        .'\\bbook\\b|novel|paperback|bookshelf|library|magazine\\b/i',
+                        $l,
+                    );
                 }));
 
                 return self::$urls = $clean;
