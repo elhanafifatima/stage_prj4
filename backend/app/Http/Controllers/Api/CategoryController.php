@@ -13,9 +13,12 @@ class CategoryController extends Controller
 
         return response()->json(
             $rows->map(fn (Category $c) => [
-                'id' => (string) $c->getKey(),
+                // Use slug as stable filter key for product category filtering.
+                'id' => (string) $c->slug,
                 'name' => (string) $c->name,
                 'slug' => (string) $c->slug,
+                'filter_value' => (string) $c->slug,
+                'source_id' => (string) $c->getKey(),
             ])->values()
         );
     }

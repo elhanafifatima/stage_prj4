@@ -29,11 +29,15 @@ class ClientController extends Controller
         $request->merge([
             'displayName' => $displayName,
             'email' => strtolower(trim((string) $request->input('email'))),
+            'username' => strtolower(trim((string) $request->input('username'))),
+            'phone' => trim((string) $request->input('phone')),
         ]);
 
         $validated = $request->validate([
             'displayName' => ['required', 'string', 'max:200', new HumanText(2)],
             'email' => ['required', 'email', 'max:255', Rule::unique(User::class, 'email')],
+            'username' => ['nullable', 'string', 'max:120', Rule::unique(User::class, 'username')],
+            'phone' => ['nullable', 'string', 'max:60'],
             'password' => ['required', 'string', 'min:6'],
         ]);
 
@@ -42,11 +46,23 @@ class ClientController extends Controller
                 'email' => ['This email is already registered.'],
             ]);
         }
+        if (! empty($validated['username']) && User::query()->where('username', $validated['username'])->exists()) {
+            throw ValidationException::withMessages([
+                'username' => ['This username is already in use.'],
+            ]);
+        }
+        if (! empty($validated['phone']) && User::query()->where('phone', $validated['phone'])->exists()) {
+            throw ValidationException::withMessages([
+                'phone' => ['This phone number is already in use.'],
+            ]);
+        }
 
         $client = User::create([
             'name' => $validated['displayName'],
             'display_name' => $validated['displayName'],
             'email' => $validated['email'],
+            'username' => $validated['username'] ?: $this->generateUsernameFromDisplayName($validated['displayName']),
+            'phone' => $validated['phone'] ?: null,
             'password' => Hash::make($validated['password']),
             'tier' => 'Professional',
             'role' => 'client',
@@ -164,6 +180,9 @@ class ClientController extends Controller
 
         $validated = $request->validate([
             'displayName' => ['sometimes', 'string', 'max:200', new HumanText(2)],
+            'username' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:60'],
+            'address' => ['sometimes', 'nullable', 'string', 'max:400'],
             'tier' => ['sometimes', 'string', 'max:100'],
             'recentViews' => ['sometimes', 'array'],
             'activities' => ['sometimes', 'array'],
@@ -173,6 +192,28 @@ class ClientController extends Controller
         if (array_key_exists('displayName', $validated)) {
             $client->display_name = $validated['displayName'];
             $client->name = $validated['displayName'];
+        }
+        if (array_key_exists('username', $validated)) {
+            $username = strtolower(trim((string) ($validated['username'] ?? '')));
+            if ($username !== '' && User::query()->where('username', $username)->where('_id', '!=', $id)->exists()) {
+                throw ValidationException::withMessages([
+                    'username' => ['This username is already in use.'],
+                ]);
+            }
+            $client->username = $username !== '' ? $username : null;
+        }
+        if (array_key_exists('phone', $validated)) {
+            $phone = trim((string) ($validated['phone'] ?? ''));
+            if ($phone !== '' && User::query()->where('phone', $phone)->where('_id', '!=', $id)->exists()) {
+                throw ValidationException::withMessages([
+                    'phone' => ['This phone number is already in use.'],
+                ]);
+            }
+            $client->phone = $phone !== '' ? $phone : null;
+        }
+        if (array_key_exists('address', $validated)) {
+            $address = trim((string) ($validated['address'] ?? ''));
+            $client->address = $address !== '' ? $address : null;
         }
         if (array_key_exists('tier', $validated)) {
             $client->tier = $validated['tier'];
@@ -192,49 +233,80 @@ class ClientController extends Controller
         return $this->transform($client);
     }
 
-    public function adminIndex()
+    public function adminIndex(Request $request)
     {
-        $rows = collect();
+        $validated = $request->validate([
+            'q' => ['nullable', 'string', 'max:200'],
+            'page' => ['nullable', 'integer', 'min:1'],
+            'per_page' => ['nullable', 'integer', 'min:1', 'max:100'],
+        ]);
 
-        $rows = $rows->concat(
-            User::query()
-                ->where(function ($q) {
-                    $q->where('role', 'client')->orWhereNull('role');
-                })
-                ->orderByDesc('created_at')
-                ->get()
-                ->map(fn (Client $c) => $this->transform($c))
-        );
+        $q = mb_strtolower(trim((string) ($validated['q'] ?? '')), 'UTF-8');
+        $page = (int) ($validated['page'] ?? 1);
+        $perPage = (int) ($validated['per_page'] ?? 25);
+        $collections = $this->clientCollectionsToRead();
 
-        try {
-            $legacyRows = DB::connection('mongodb')
-                ->table('clients')
-                ->orderBy('created_at', 'desc')
-                ->get();
-            $rows = $rows->concat($legacyRows->map(function ($row) {
-                $id = (string) ($row->_id ?? $row->id ?? '');
-                return [
-                    'id' => $id,
-                    'name' => (string) ($row->name ?? $row->display_name ?? ''),
-                    'displayName' => (string) ($row->display_name ?? $row->name ?? ''),
-                    'email' => (string) ($row->email ?? ''),
-                    'tier' => (string) ($row->tier ?? 'Professional'),
-                    'role' => (string) ($row->role ?? 'client'),
-                    'createdAt' => $row->created_at ?? null,
-                    'lastLoginAt' => $row->last_login_at ?? null,
-                    'recentViews' => is_array($row->recent_views ?? null) ? $row->recent_views : [],
-                    'activities' => is_array($row->activities ?? null) ? $row->activities : [],
-                    'reorderPrefs' => is_array($row->reorder_prefs ?? null) ? $row->reorder_prefs : ['enabled' => false, 'intervalDays' => 60],
-                ];
-            }));
-        } catch (\Throwable $e) {
-            Log::debug('Legacy clients collection not readable', ['error' => $e->getMessage()]);
+        $rows = collect()
+            ->concat(
+                User::query()
+                    ->where(function ($query) {
+                        $query->where('role', 'client')->orWhereNull('role');
+                    })
+                    ->orderByDesc('created_at')
+                    ->get()
+                    ->map(fn (Client $c) => $this->transform($c))
+            );
+
+        foreach ($collections as $collection) {
+            if ($collection === (string) env('MONGODB_CLIENTS_COLLECTION', 'users')) {
+                continue;
+            }
+
+            try {
+                $legacyRows = DB::connection('mongodb')
+                    ->table($collection)
+                    ->orderBy('created_at', 'desc')
+                    ->get();
+                $rows = $rows->concat($legacyRows->map(fn ($row) => $this->transformLegacyRow($row)));
+            } catch (\Throwable $e) {
+                Log::debug('Client collection not readable', ['collection' => $collection, 'error' => $e->getMessage()]);
+            }
         }
 
-        return $rows
+        $rows = $rows
             ->filter(fn (array $row) => $row['email'] !== '')
             ->unique(fn (array $row) => strtolower($row['email']))
             ->values();
+
+        if ($q !== '') {
+            $rows = $rows->filter(function (array $row) use ($q): bool {
+                $haystack = mb_strtolower(implode(' ', [
+                    (string) ($row['email'] ?? ''),
+                    (string) ($row['name'] ?? ''),
+                    (string) ($row['displayName'] ?? ''),
+                    (string) ($row['phone'] ?? ''),
+                    (string) ($row['address'] ?? ''),
+                ]), 'UTF-8');
+
+                return str_contains($haystack, $q);
+            })->values();
+        }
+
+        $total = $rows->count();
+        $lastPage = max(1, (int) ceil($total / $perPage));
+        $page = min($page, $lastPage);
+        $offset = ($page - 1) * $perPage;
+        $data = $rows->slice($offset, $perPage)->values()->all();
+
+        return response()->json([
+            'data' => $data,
+            'meta' => [
+                'total' => $total,
+                'per_page' => $perPage,
+                'current_page' => $page,
+                'last_page' => $lastPage,
+            ],
+        ]);
     }
 
     private function transform(Client $c): array
@@ -251,7 +323,65 @@ class ClientController extends Controller
             'recentViews' => $c->recent_views ?? [],
             'activities' => $c->activities ?? [],
             'reorderPrefs' => $c->reorder_prefs ?? ['enabled' => false, 'intervalDays' => 60],
+            'phone' => isset($c->phone) ? (string) $c->phone : '',
+            'address' => isset($c->address) ? (string) $c->address : '',
+            'username' => isset($c->username) ? (string) $c->username : '',
         ];
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function clientCollectionsToRead(): array
+    {
+        $configured = (string) env('MONGODB_CLIENTS_COLLECTIONS', '');
+        $default = [(string) env('MONGODB_CLIENTS_COLLECTION', 'users'), 'clients', 'customers'];
+        if ($configured === '') {
+            return array_values(array_unique($default));
+        }
+
+        $extra = array_map('trim', explode(',', $configured));
+        $extra = array_values(array_filter($extra, fn (string $value) => $value !== ''));
+
+        return array_values(array_unique(array_merge($default, $extra)));
+    }
+
+    private function transformLegacyRow(object $row): array
+    {
+        $name = (string) ($row->name ?? $row->full_name ?? $row->display_name ?? '');
+
+        return [
+            'id' => (string) ($row->_id ?? $row->id ?? ''),
+            'name' => $name,
+            'displayName' => (string) ($row->display_name ?? $name),
+            'email' => strtolower(trim((string) ($row->email ?? $row->mail ?? ''))),
+            'tier' => (string) ($row->tier ?? 'Professional'),
+            'role' => (string) ($row->role ?? 'client'),
+            'createdAt' => $row->created_at ?? null,
+            'lastLoginAt' => $row->last_login_at ?? null,
+            'recentViews' => is_array($row->recent_views ?? null) ? $row->recent_views : [],
+            'activities' => is_array($row->activities ?? null) ? $row->activities : [],
+            'reorderPrefs' => is_array($row->reorder_prefs ?? null) ? $row->reorder_prefs : ['enabled' => false, 'intervalDays' => 60],
+            'phone' => (string) ($row->phone ?? $row->phone_number ?? ''),
+            'address' => (string) ($row->address ?? $row->delivery_address ?? ''),
+            'username' => (string) ($row->username ?? $row->user_name ?? ''),
+        ];
+    }
+
+    private function generateUsernameFromDisplayName(string $displayName): string
+    {
+        $base = Str::slug($displayName, '_');
+        if ($base === '') {
+            $base = 'client';
+        }
+        $username = $base;
+        $suffix = 1;
+        while (User::query()->where('username', $username)->exists()) {
+            $suffix++;
+            $username = $base.'_'.$suffix;
+        }
+
+        return $username;
     }
 
     private function issueTokens(Client $client): array

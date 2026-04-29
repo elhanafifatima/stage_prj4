@@ -23,7 +23,10 @@ class Client extends MongoAuthenticatable implements JWTSubject
 
     protected $fillable = [
         'name',
+        'username',
         'email',
+        'phone',
+        'address',
         'password',
         'display_name',
         'tier',

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
-import ProductImage from '../components/ProductImage.jsx'
+import ProductImage, { normalizeProductImageSrc } from '../components/ProductImage.jsx'
 import { fetchProductCategories, fetchProducts } from '../api/products.js'
 import { useCart } from '../context/CartContext.jsx'
 import { useClientAccount } from '../context/ClientAccountContext.jsx'
@@ -11,6 +11,15 @@ const ACCENT = PL.red
 const MUTED = PL.muted
 const CARD = PL.card
 
+function fallbackByCategory(categoryKey = '', category = '') {
+  const hay = `${categoryKey} ${category}`.toLowerCase()
+  if (hay.includes('storage') || hay.includes('ssd') || hay.includes('hdd') || hay.includes('nas')) return '/images/products/storage-devices/ssd1.jpg'
+  if (hay.includes('sensor') || hay.includes('module') || hay.includes('electronic')) return '/images/products/sensor-modules/sensor1.jpg'
+  if (hay.includes('lens') || hay.includes('cine')) return '/images/products/cinema-lenses/lens1.jpg'
+  if (hay.includes('camera') || hay.includes('surveillance') || hay.includes('dvr') || hay.includes('nvr')) return '/images/products/surveillance-cameras/cam1.jpg'
+  return '/images/default-product.jpg'
+}
+
 function dedupeProducts(rows) {
   const map = new Map()
   for (const row of rows || []) {
@@ -19,6 +28,22 @@ function dedupeProducts(rows) {
     map.set(key, row)
   }
   return [...map.values()]
+}
+
+function diversifyVisibleImages(rows) {
+  const seen = new Set()
+  return (rows || []).map((row) => {
+    const primary = row?.image_url || row?.image || fallbackByCategory(row?.category_key, row?.category)
+    if (!primary || !seen.has(primary)) {
+      if (primary) seen.add(primary)
+      return row
+    }
+    const alternatives = Array.isArray(row?.images) ? row.images : []
+    const replacement = alternatives.find((candidate) => candidate && !seen.has(candidate))
+    const nextImage = replacement || fallbackByCategory(row?.category_key, row?.category)
+    seen.add(nextImage)
+    return { ...row, image_url: nextImage }
+  })
 }
 
 export default function Catalog() {
@@ -65,7 +90,7 @@ export default function Catalog() {
         }
         const res = await fetchProducts(payload)
         if (cancelled) return
-        setProducts(dedupeProducts(res.data))
+        setProducts(diversifyVisibleImages(dedupeProducts(res.data)))
         setMeta(res.meta || { page: 1, limit: 12, total: 0, last_page: 1 })
       } catch (e) {
         if (!cancelled) setError(e.message || 'Failed to load products')
@@ -126,7 +151,7 @@ export default function Catalog() {
               >
                 <option value="">All categories</option>
                 {categories.map((c) => (
-                  <option key={c.id} value={c.id}>
+                  <option key={c.filter_value || c.slug || c.id} value={c.filter_value || c.slug || c.id}>
                     {c.label || c.name || c.slug}
                   </option>
                 ))}
@@ -185,14 +210,18 @@ export default function Catalog() {
             ) : (
               <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {products.map((p) => (
-                  <article key={p._id || p.id} className="rounded-xl border border-white/10 p-4" style={{ backgroundColor: CARD }}>
+                  <article key={p._id || p.id} className="rounded-2xl border border-white/10 p-4 shadow-sm" style={{ backgroundColor: CARD }}>
                     <Link to={`/catalog/${p._id || p.id}`} onClick={() => recordProductView(p)}>
-                      <ProductImage src={p.image_url || p.image} alt={p.name} />
+                      <ProductImage
+                        src={normalizeProductImageSrc(p.image_url || p.image || fallbackByCategory(p.category_key, p.category))}
+                        alt={p.name}
+                        className="mb-3"
+                      />
                     </Link>
-                    <div className="mt-3 flex items-start justify-between gap-2">
+                    <div className="mt-1 flex items-start justify-between gap-2">
                       <h3 className="line-clamp-2 text-sm font-semibold">{p.name}</h3>
                       <span className="rounded bg-red-900/40 px-2 py-1 text-[10px] uppercase text-red-300">
-                        {p.category || 'Uncategorized'}
+                        {p.category || p.category_key || 'Uncategorized'}
                       </span>
                     </div>
                     <p className="mt-2 text-lg font-bold text-white">${Number(p.price || 0).toLocaleString()}</p>
@@ -239,7 +268,7 @@ export default function Catalog() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4" onClick={() => setQuickView(null)}>
           <div className="w-full max-w-xl rounded-xl border border-white/10 bg-[#111] p-5" onClick={(e) => e.stopPropagation()}>
             <div className="grid gap-4 sm:grid-cols-[180px_1fr]">
-              <ProductImage src={quickView.image_url || quickView.image} alt={quickView.name} />
+              <ProductImage src={normalizeProductImageSrc(quickView.image_url || quickView.image)} alt={quickView.name} />
               <div>
                 <h3 className="text-lg font-bold">{quickView.name}</h3>
                 <p className="mt-1 text-sm text-white/70">{quickView.description}</p>

@@ -278,12 +278,12 @@ class ProductV2Controller extends Controller
         $category = (string) ($raw['category'] ?? $raw['Category'] ?? 'Uncategorized');
         $categoryId = (string) ($raw['category_id'] ?? $raw['catalog_category'] ?? Str::slug($category, '_'));
         $description = (string) ($raw['description'] ?? '');
-        $imageUrl = (string) ($raw['image_url'] ?? $raw['image'] ?? '');
-        $images = is_array($raw['images'] ?? null) ? $raw['images'] : [];
-        $images = array_values(array_filter(array_map(fn ($u) => $this->resolveImageUrl((string) $u), $images)));
-        $resolvedMain = $this->resolveImageUrl($imageUrl) ?? ($images[0] ?? $this->resolveImageUrl('/images/products/default-camera.svg'));
+        $images = $this->normalizeImagesField($raw['images'] ?? null);
+        $resolvedMain = $this->pickPrimaryImage($raw, $images);
         if ($images === []) {
             $images = [$resolvedMain];
+        } elseif (! in_array($resolvedMain, $images, true)) {
+            array_unshift($images, $resolvedMain);
         }
         $stock = (int) ($raw['stock'] ?? $raw['stock_quantity'] ?? 0);
         $specs = is_array($raw['specs'] ?? null) ? $raw['specs'] : [];
@@ -324,5 +324,60 @@ class ProductV2Controller extends Controller
             return $base.$url;
         }
         return $url;
+    }
+
+    /**
+     * @return list<string>
+     */
+    private function normalizeImagesField(mixed $images): array
+    {
+        $decoded = $images;
+        if (is_string($images)) {
+            $parsed = json_decode($images, true);
+            if (is_array($parsed)) {
+                $decoded = $parsed;
+            } elseif (trim($images) !== '') {
+                $decoded = [$images];
+            } else {
+                $decoded = [];
+            }
+        }
+
+        if (! is_array($decoded)) {
+            return [];
+        }
+
+        return array_values(array_filter(array_map(function ($item): ?string {
+            if (! is_string($item)) {
+                return null;
+            }
+
+            return $this->resolveImageUrl($item);
+        }, $decoded)));
+    }
+
+    /**
+     * Fallback priority:
+     * product.image -> product.image_url -> product.images[0] -> default.
+     *
+     * @param  list<string>  $images
+     */
+    private function pickPrimaryImage(array $raw, array $images): string
+    {
+        $fromImage = $this->resolveImageUrl(isset($raw['image']) ? (string) $raw['image'] : null);
+        if (is_string($fromImage) && $fromImage !== '') {
+            return $fromImage;
+        }
+
+        $fromImageUrl = $this->resolveImageUrl(isset($raw['image_url']) ? (string) $raw['image_url'] : null);
+        if (is_string($fromImageUrl) && $fromImageUrl !== '') {
+            return $fromImageUrl;
+        }
+
+        if ($images !== []) {
+            return $images[0];
+        }
+
+        return '/images/default-product.jpg';
     }
 }

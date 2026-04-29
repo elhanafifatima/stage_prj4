@@ -293,6 +293,12 @@ class OrderController extends Controller
                 'lines' => $lines,
                 'products' => $lines,
                 'ship_to' => $validated['shipTo'],
+                'customer_profile' => [
+                    'full_name' => (string) ($client->display_name ?? $client->name ?? $validated['shipTo']['fullName'] ?? ''),
+                    'email' => (string) ($client->email ?? $validated['shipTo']['email'] ?? ''),
+                    'phone' => (string) ($validated['shipTo']['phone'] ?? $client->phone ?? ''),
+                    'address' => trim((string) (($validated['shipTo']['street'] ?? '').', '.($validated['shipTo']['city'] ?? '').' '.($validated['shipTo']['zip'] ?? '').', '.($validated['shipTo']['country'] ?? '')), ', '),
+                ],
                 'timeline' => [],
                 'equipment_search' => $this->equipmentSearchBlob($lines),
             ]);
@@ -340,6 +346,7 @@ class OrderController extends Controller
             'shipTo.city' => ['required', 'string', 'max:120'],
             'shipTo.zip' => ['required', 'string', 'max:32'],
             'shipTo.country' => ['required', 'string', 'max:120'],
+            'shipTo.phone' => ['sometimes', 'nullable', 'string', 'max:60'],
         ]);
     }
 
@@ -453,11 +460,16 @@ class OrderController extends Controller
         $profile = is_array($order->customer_profile) ? $order->customer_profile : [];
         $legacyUserId = (string) ($order->user_id ?? '');
 
-        $name = (string) ($user?->display_name ?? $user?->name ?? $order->client_name ?? ($ship['fullName'] ?? ''));
-        $email = (string) ($user?->email ?? $order->client_email ?? ($ship['email'] ?? ''));
-        $phone = (string) ($user?->phone ?? ($ship['phone'] ?? $profile['phone'] ?? ''));
+        $resolved = $user;
+        if (! $resolved instanceof Client) {
+            $resolved = $this->resolveClientByEmail((string) ($order->client_email ?? $ship['email'] ?? $profile['email'] ?? ''));
+        }
+
+        $name = (string) ($resolved?->display_name ?? $resolved?->name ?? $order->client_name ?? ($ship['fullName'] ?? $profile['full_name'] ?? ''));
+        $email = (string) ($resolved?->email ?? $order->client_email ?? ($ship['email'] ?? $profile['email'] ?? ''));
+        $phone = (string) ($resolved?->phone ?? ($ship['phone'] ?? $profile['phone'] ?? ''));
         $kind = 'registered';
-        if ($user === null) {
+        if ($resolved === null) {
             $kind = $email !== '' ? 'guest' : 'legacy';
         }
 
@@ -469,7 +481,7 @@ class OrderController extends Controller
         }
 
         return [
-            'id' => $user?->getKey() ? (string) $user->getKey() : null,
+            'id' => $resolved?->getKey() ? (string) $resolved->getKey() : null,
             'name' => $name,
             'email' => $email,
             'phone' => $phone,
@@ -536,6 +548,23 @@ class OrderController extends Controller
         }
 
         $fallback = Client::find($clientId);
+        return $fallback instanceof Client ? $fallback : null;
+    }
+
+    private function resolveClientByEmail(string $email): ?Client
+    {
+        $needle = strtolower(trim($email));
+        if ($needle === '') {
+            return null;
+        }
+
+        $direct = User::query()->where('email', $needle)->first();
+        if ($direct instanceof Client) {
+            return $direct;
+        }
+
+        $fallback = Client::query()->where('email', $needle)->first();
+
         return $fallback instanceof Client ? $fallback : null;
     }
 

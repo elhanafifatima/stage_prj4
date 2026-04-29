@@ -8,7 +8,9 @@ use App\Http\Controllers\Api\ChatbotCatalogController;
 use App\Http\Controllers\Api\ChatbotController;
 use App\Http\Controllers\Api\ClientController;
 use App\Http\Controllers\Api\OrderController;
+use App\Http\Controllers\Api\PasswordResetController;
 use App\Http\Controllers\Api\ProductController;
+use App\Http\Controllers\Api\ServiceRequestController;
 use App\Http\Controllers\Api\WarehouseController;
 use Illuminate\Support\Facades\Route;
 
@@ -26,6 +28,10 @@ Route::post('/clients', [ClientController::class, 'store'])->middleware('throttl
 Route::post('/users', [ClientController::class, 'store'])->middleware('throttle:10,1');
 Route::post('/clients/session', [ClientController::class, 'login'])->middleware('throttle:5,1');
 Route::post('/clients/refresh', [ClientController::class, 'refresh'])->middleware('throttle:20,1');
+Route::post('/auth/password/request-code', [PasswordResetController::class, 'requestCode'])->middleware('throttle:5,1');
+Route::post('/auth/password/verify-code', [PasswordResetController::class, 'verifyCode'])->middleware('throttle:10,1');
+Route::post('/auth/password/reset', [PasswordResetController::class, 'resetPassword'])->middleware('throttle:5,1');
+Route::post('/service-requests', [ServiceRequestController::class, 'store'])->middleware('throttle:15,1');
 
 Route::post('/auth/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:5,1');
 Route::post('/auth/admin/refresh', [AdminAuthController::class, 'refresh'])->middleware('throttle:20,1');
@@ -58,6 +64,8 @@ Route::middleware(['auth:admin_api', 'admin.only'])->group(function () {
     Route::put('/admin/orders/{id}', [OrderController::class, 'adminUpdate']);
     Route::delete('/admin/orders/{id}', [OrderController::class, 'adminDestroy']);
     Route::get('/admin/clients', [ClientController::class, 'adminIndex']);
+    Route::get('/admin/service-requests', [ServiceRequestController::class, 'adminIndex']);
+    Route::patch('/admin/service-requests/{id}', [ServiceRequestController::class, 'adminUpdate']);
     Route::get('/admin/warehouse-layout', [WarehouseController::class, 'index']);
     Route::post('/products', [ProductController::class, 'store']);
     Route::post('/admin/products', [ProductController::class, 'store']);

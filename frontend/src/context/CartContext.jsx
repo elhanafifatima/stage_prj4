@@ -6,6 +6,15 @@ const CartContext = createContext(null)
 
 const GUEST_KEY = 'visionsecur_cart_guest_key'
 
+function normalizeLines(rows) {
+  if (!Array.isArray(rows)) return []
+  return rows.map((line) => ({
+    ...line,
+    image_url: line?.image_url || line?.image || line?.imageUrl || '',
+    image: line?.image || line?.image_url || line?.imageUrl || '',
+  }))
+}
+
 function getGuestKey() {
   try {
     let k = localStorage.getItem(GUEST_KEY)
@@ -43,13 +52,13 @@ export function CartProvider({ children }) {
           if (cancelled) {
             return
           }
-          setLines(Array.isArray(data.lines) ? data.lines : [])
+          setLines(normalizeLines(data.lines))
         } else {
           const data = await apiGetCart({ clientId: undefined, guestKey })
           if (cancelled) {
             return
           }
-          setLines(Array.isArray(data.lines) ? data.lines : [])
+          setLines(normalizeLines(data.lines))
         }
       } catch {
         if (!cancelled && !clientId) {

@@ -21,12 +21,15 @@ class Product extends Model
         'sku',
         'model',
         'name',
+        'short_description',
         'description',
         'price',
         'category_id',
+        'category_key',
         'category',
         'images',
         'image_url',
+        'image_filename',
         'specs',
         'stock',
         'stock_quantity',
@@ -86,7 +89,7 @@ class Product extends Model
 
             if (! self::imageUrlPassesPolicy($product->image_url)) {
                 throw ValidationException::withMessages([
-                    'image_url' => [__('A valid HTTPS image URL is required.')],
+                    'image_url' => [__('A valid local product image path is required.')],
                 ]);
             }
         });
@@ -109,13 +112,29 @@ class Product extends Model
         }
 
         if (str_starts_with($trimmed, '/images/products/')) {
-            return (bool) preg_match('/^\/images\/products\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg)$/i', $trimmed);
+            return (bool) preg_match('/^\/images\/products\/[a-z0-9._-]+\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg|avif)$/i', $trimmed);
+        }
+
+        if ($trimmed === '/images/default-product.jpg') {
+            return true;
+        }
+
+        if (str_starts_with($trimmed, '/images/categories/')) {
+            return (bool) preg_match('/^\/images\/categories\/[a-z0-9._-]+\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg|avif)$/i', $trimmed);
+        }
+
+        if (str_starts_with($trimmed, '/images/generated/')) {
+            return (bool) preg_match('/^\/images\/generated\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg)$/i', $trimmed);
+        }
+
+        if (str_starts_with($trimmed, '/images/default/')) {
+            return (bool) preg_match('/^\/images\/default\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg|avif)$/i', $trimmed);
         }
 
         if (filter_var($trimmed, FILTER_VALIDATE_URL) === false) {
             return false;
         }
 
-        return str_starts_with($lower, 'https://');
+        return str_starts_with($lower, 'https://') || str_starts_with($lower, 'http://');
     }
 }

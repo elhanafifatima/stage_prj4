@@ -31,6 +31,44 @@ async function safeParseJsonResponse(res, contextLabel) {
   }
 }
 
+function normalizeImagePath(value) {
+  if (typeof value !== 'string') return ''
+  const trimmed = value.trim()
+  if (!trimmed) return ''
+  if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed
+  if (trimmed.startsWith('/')) return trimmed
+  return `/${trimmed}`
+}
+
+function normalizeImagesArray(value) {
+  let raw = value
+  if (typeof raw === 'string') {
+    try {
+      const parsed = JSON.parse(raw)
+      raw = Array.isArray(parsed) ? parsed : raw
+    } catch {
+      raw = raw.trim() ? [raw] : []
+    }
+  }
+  if (!Array.isArray(raw)) return []
+  return raw.map((item) => normalizeImagePath(item)).filter(Boolean)
+}
+
+function normalizeProductRow(row) {
+  const images = normalizeImagesArray(row?.images)
+  const image = normalizeImagePath(row?.image)
+  const imageUrl = normalizeImagePath(row?.image_url)
+  const primary = image || imageUrl || images[0] || '/images/default-product.jpg'
+  const normalizedImages = images.length ? images : [primary]
+  if (!normalizedImages.includes(primary)) normalizedImages.unshift(primary)
+  return {
+    ...row,
+    image: primary,
+    image_url: primary,
+    images: normalizedImages,
+  }
+}
+
 function toCleanQueryString(params = {}) {
   const pairs = []
   for (const [key, value] of Object.entries(params || {})) {
@@ -103,21 +141,23 @@ export async function fetchProducts(params = {}) {
   }
   const data = await safeParseJsonResponse(res, 'Products API')
   if (Array.isArray(data)) {
+    const normalized = data.map((row) => normalizeProductRow(row))
     return {
-      data,
-      meta: { page: 1, limit: data.length || 1, total: data.length, last_page: 1 },
+      data: normalized,
+      meta: { page: 1, limit: normalized.length || 1, total: normalized.length, last_page: 1 },
     }
   }
   console.info('[productsApi] loaded from', source)
+  const normalizedRows = Array.isArray(data?.data) ? data.data.map((row) => normalizeProductRow(row)) : []
   return {
-    data: Array.isArray(data?.data) ? data.data : [],
+    data: normalizedRows,
     meta: data?.meta || { page: 1, limit: 12, total: 0, last_page: 1 },
   }
 }
 
 export async function fetchProductCategories() {
-  const primaryUrl = `${base}/api/categories`
-  const fallbackUrl = `${base}/api/products/categories`
+  const primaryUrl = `${base}/api/products/categories`
+  const fallbackUrl = `${base}/api/categories`
   let primary = await fetchWithHtmlFallback(primaryUrl, 'Categories API')
   let res = primary.res
   if (!res.ok) {
@@ -133,7 +173,21 @@ export async function fetchProductCategories() {
   } catch {
     data = []
   }
-  return Array.isArray(data) ? data : []
+  const rows = Array.isArray(data) ? data : []
+  return rows
+    .map((row) => {
+      const rawSlug = String(row?.filter_value || row?.slug || row?.id || '').trim()
+      const value = rawSlug.toLowerCase()
+      if (!value) return null
+      return {
+        ...row,
+        id: value,
+        slug: value,
+        filter_value: value,
+        label: row?.label || row?.name || value,
+      }
+    })
+    .filter(Boolean)
 }
 
 export async function fetchProduct(id) {
@@ -141,7 +195,8 @@ export async function fetchProduct(id) {
   if (!res.ok) {
     throw new Error('Failed to load product')
   }
-  return safeParseJsonResponse(res, 'Product details API')
+  const row = await safeParseJsonResponse(res, 'Product details API')
+  return normalizeProductRow(row)
 }
 
 export async function patchStock(id, stockQuantity) {

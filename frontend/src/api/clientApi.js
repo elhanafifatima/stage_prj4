@@ -175,3 +175,39 @@ export async function apiPutCart(body) {
     throw new Error(parseAxiosError(error))
   }
 }
+
+export async function apiRequestPasswordResetCode(email) {
+  try {
+    const res = await clientHttp.post('/api/auth/password/request-code', { email })
+    return res.data || {}
+  } catch (error) {
+    throw new Error(parseAxiosError(error))
+  }
+}
+
+export async function apiVerifyPasswordResetCode(email, code) {
+  try {
+    const res = await clientHttp.post('/api/auth/password/verify-code', { email, code })
+    return res.data || {}
+  } catch (error) {
+    throw new Error(parseAxiosError(error))
+  }
+}
+
+export async function apiResetPassword(email, code, password) {
+  try {
+    const res = await clientHttp.post('/api/auth/password/reset', { email, code, password })
+    return res.data || {}
+  } catch (error) {
+    throw new Error(parseAxiosError(error))
+  }
+}
+
+export async function apiCreateServiceRequest(body) {
+  try {
+    const res = await clientHttp.post('/api/service-requests', body)
+    return res.data
+  } catch (error) {
+    throw new Error(parseAxiosError(error))
+  }
+}

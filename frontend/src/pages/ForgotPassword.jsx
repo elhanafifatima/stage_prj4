@@ -1,25 +1,11 @@
 import { useState } from 'react'
 import { Link } from 'react-router-dom'
+import { apiRequestPasswordResetCode, apiResetPassword, apiVerifyPasswordResetCode } from '../api/clientApi.js'
+import { useToast } from '../context/ToastContext.jsx'
 
-import { PL } from '../theme/precisionLens.js'
-
-const cyan = PL.red
-const bgPage = '#0a0a0a'
-const cardBg = '#141414'
-const navyText = '#0c1929'
-
-function LensDecor({ className }) {
-  return (
-    <div
-      className={`pointer-events-none fixed overflow-hidden rounded-full opacity-[0.14] blur-3xl ${className}`}
-      style={{
-        backgroundImage: "url('/login-hero.png')",
-        backgroundSize: 'cover',
-        backgroundPosition: 'center',
-      }}
-    />
-  )
-}
+const brandRed = '#E10613'
+const bgPage = '#090b10'
+const cardBg = '#16191f'
 
 function IconEnvelope() {
   return (
@@ -31,130 +17,184 @@ function IconEnvelope() {
 
 function IconEncrypted() {
   return (
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-black/50">
-      <svg className="h-6 w-6" style={{ color: cyan }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 2.25h3m-4.5 0h6A2.25 2.25 0 0 1 15.75 4.5v15a2.25 2.25 0 0 1-2.25 2.25h-6A2.25 2.25 0 0 1 5.25 19.5v-15A2.25 2.25 0 0 1 7.5 2.25Z" />
-        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="m9.5 12.5 1.25 1.25 2.75-2.75" />
+    <div className="flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.08em] text-white/85">
+      <svg className="h-3.5 w-3.5 text-white/85" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M16.5 10.5V7.875a4.125 4.125 0 0 0-8.25 0V10.5m-1.5 0h11.25A2.25 2.25 0 0 1 20.25 12.75v6A2.25 2.25 0 0 1 18 21H6a2.25 2.25 0 0 1-2.25-2.25v-6A2.25 2.25 0 0 1 6 10.5Z" />
       </svg>
+      Encryption: AES-256-GCM
     </div>
   )
 }
 
-function IconSupport() {
+function IconNode() {
   return (
-    <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-lg bg-black/50">
-      <svg className="h-6 w-6" style={{ color: cyan }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
-        <path strokeLinecap="round" strokeLinejoin="round" d="M19.114 5.636a9 9 0 0 1 0 12.728M16.463 8.288a5.25 5.25 0 0 1 0 7.424M6.75 8.25h4.125m-4.125 3.75H12m-8.25 2.25h4.125m-4.125 3.75H9M3.375 5.25h17.25c.621 0 1.125.504 1.125 1.125v9.75c0 .621-.504 1.125-1.125 1.125H3.375A1.125 1.125 0 0 1 2.25 16.125v-9.75c0-.621.504-1.125 1.125-1.125Z" />
-      </svg>
+    <div className="text-[11px] font-semibold uppercase tracking-[0.08em] text-white/40">Node: Alpha-7</div>
+  )
+}
+
+function IconArrowLeft() {
+  return (
+    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M10.5 19.5 3 12m0 0 7.5-7.5M3 12h18" />
+    </svg>
+  )
+}
+
+function IconGrid() {
+  return (
+    <svg className="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M7.5 6h.008v.008H7.5V6Zm0 6h.008v.008H7.5V12Zm0 6h.008v.008H7.5V18Zm4.496-12h.008v.008h-.008V6Zm0 6h.008v.008h-.008V12Zm0 6h.008v.008h-.008V18Zm4.504-12h.008v.008H16.5V6Zm0 6h.008v.008H16.5V12Zm0 6h.008v.008H16.5V18Z" />
+    </svg>
+  )
+}
+
+function VisionLogo() {
+  return (
+    <div className="flex items-center gap-3">
+      <div className="relative h-6 w-6">
+        <div className="absolute inset-0 rounded-[6px] bg-[#E10613]/90 rotate-12" />
+        <div className="absolute inset-[5px] rounded-[3px] bg-black" />
+      </div>
+      <span className="text-3xl font-extrabold uppercase tracking-tight text-white">VisionSecur</span>
     </div>
   )
 }
 
 export default function ForgotPassword() {
+  const { showToast } = useToast()
   const [email, setEmail] = useState('')
+  const [code, setCode] = useState('')
+  const [password, setPassword] = useState('')
+  const [step, setStep] = useState('request')
+  const [busy, setBusy] = useState(false)
 
-  const handleSubmit = (e) => {
+  const handleSubmit = async (e) => {
     e.preventDefault()
+    setBusy(true)
+    try {
+      if (step === 'request') {
+        await apiRequestPasswordResetCode(email.trim())
+        setStep('verify')
+        showToast('Verification code sent. Check your inbox.', 'success')
+      } else if (step === 'verify') {
+        await apiVerifyPasswordResetCode(email.trim(), code.trim())
+        setStep('reset')
+        showToast('Code verified. Set a new password.', 'success')
+      } else {
+        await apiResetPassword(email.trim(), code.trim(), password)
+        showToast('Password updated. You can login now.', 'success')
+        setStep('request')
+        setCode('')
+        setPassword('')
+      }
+    } catch (err) {
+      showToast(err?.message || 'Action failed', 'error')
+    } finally {
+      setBusy(false)
+    }
   }
 
   return (
     <div
-      className="relative min-h-screen overflow-x-hidden px-4 py-12 pb-32 font-[Inter,system-ui,sans-serif] sm:px-6 sm:py-16"
+      className="relative min-h-screen overflow-hidden px-6 py-10 font-[Inter,system-ui,sans-serif] md:px-8"
       style={{ backgroundColor: bgPage }}
     >
-      <LensDecor className="left-[-18%] top-[-12%] h-[min(90vw,520px)] w-[min(90vw,520px)]" />
-      <LensDecor className="bottom-[-15%] right-[-14%] h-[min(85vw,480px)] w-[min(85vw,480px)]" />
+      <div className="absolute inset-0 bg-gradient-to-b from-[#0e121b]/80 via-[#090b10] to-[#08090d]" />
+      <div className="pointer-events-none absolute -bottom-10 left-0 right-0 select-none text-center text-[180px] font-black uppercase tracking-tight text-white/[0.04] md:text-[240px]">
+        Recovery
+      </div>
 
-      <div className="relative z-10 mx-auto flex max-w-lg flex-col items-center">
-        <Link to="/" className="mb-10 flex items-center gap-3">
-          <span className="h-3 w-3 shrink-0 rounded-full" style={{ backgroundColor: cyan }} aria-hidden />
-          <span className="text-xl font-bold tracking-tight text-white">VisionSecur</span>
+      <div className="relative z-10">
+        <Link to="/" className="inline-flex items-center">
+          <VisionLogo />
         </Link>
 
         <div
-          className="w-full rounded-2xl border border-white/[0.06] px-6 py-8 shadow-2xl sm:px-10 sm:py-10"
+          className="mt-8 w-full max-w-[380px] rounded-2xl border border-white/[0.08] px-8 py-8 shadow-[0_30px_80px_rgba(0,0,0,0.45)]"
           style={{ backgroundColor: cardBg }}
         >
-          <h1 className="text-center text-2xl font-bold tracking-tight text-white sm:text-3xl">Forgot Password</h1>
-          <p className="mx-auto mt-4 max-w-sm text-center text-sm leading-relaxed text-white/50">
-            Enter your email address and we&apos;ll send you instructions to reset your password. Professional clarity,
-            regained.
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-white/65">
+            <span className="mr-2 inline-block h-1.5 w-1.5 rounded-full align-middle" style={{ backgroundColor: brandRed }} />
+            Terminal Authentication
+          </p>
+          <h1 className="mt-4 text-5xl font-extrabold leading-none tracking-tight text-white">Access Recovery</h1>
+          <p className="mt-5 text-[29px] leading-relaxed text-white/75">
+            Identify your authorized node via registered email. A secure cryptographic reset link will be dispatched to your terminal.
           </p>
 
-          <form className="mt-8" onSubmit={handleSubmit}>
-            <label
-              htmlFor="forgot-email"
-              className="mb-2 block text-center text-[10px] font-bold uppercase tracking-[0.25em]"
-              style={{ color: cyan }}
-            >
-              Registered email
+          <form className="mt-9" onSubmit={handleSubmit}>
+            <label htmlFor="forgot-email" className="mb-2.5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">
+              Registered Email Interface
             </label>
-            <div className="flex items-center gap-3 rounded-xl border border-white/10 bg-black/35 px-4 py-3.5 backdrop-blur-sm transition focus-within:border-white/20">
+            <div className="flex items-center gap-3 rounded-none border border-white/10 bg-white/15 px-4 py-3 transition focus-within:border-white/20">
               <IconEnvelope />
               <input
                 id="forgot-email"
                 type="email"
                 autoComplete="email"
-                placeholder="name@example.com"
+                placeholder="@user@visionsecur.sys"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
-                className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
+                className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-white/25 focus:outline-none"
+                disabled={step !== 'request'}
               />
             </div>
 
+            {step !== 'request' ? (
+              <div className="mt-4">
+                <label className="mb-2.5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">
+                  Verification code
+                </label>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={code}
+                  onChange={(e) => setCode(e.target.value.replace(/[^\d]/g, '').slice(0, 6))}
+                  className="w-full border border-white/10 bg-white/15 px-4 py-3 text-sm text-white placeholder:text-white/35"
+                  placeholder="6-digit code"
+                />
+              </div>
+            ) : null}
+
+            {step === 'reset' ? (
+              <div className="mt-4">
+                <label className="mb-2.5 block text-[11px] font-semibold uppercase tracking-[0.16em] text-white/75">
+                  New password
+                </label>
+                <input
+                  type="password"
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  className="w-full border border-white/10 bg-white/15 px-4 py-3 text-sm text-white placeholder:text-white/35"
+                  placeholder="Minimum 8 characters"
+                />
+              </div>
+            ) : null}
+
             <button
               type="submit"
-              className="mt-6 flex w-full items-center justify-center gap-2 rounded-xl py-4 text-sm font-bold uppercase tracking-[0.12em] transition hover:brightness-105"
-              style={{ backgroundColor: cyan, color: navyText }}
+              className="mt-8 flex w-full items-center justify-center gap-2 rounded-lg py-4 text-[17px] font-extrabold uppercase tracking-[0.12em] text-white transition hover:brightness-110"
+              style={{ backgroundColor: brandRed }}
+              disabled={busy}
             >
-              Send reset link
-              <span className="text-lg font-bold leading-none" aria-hidden>
-                →
-              </span>
+              {busy ? 'Please Wait...' : step === 'request' ? 'Reset Access Key' : step === 'verify' ? 'Verify Access Key' : 'Update Access Key'}
+              <IconGrid />
             </button>
           </form>
 
-          <div className="mt-8 text-center">
-            <Link to="/login" className="text-sm text-white/50 transition hover:text-white/80">
-              ← Back to Login
+          <div className="mt-8 border-t border-white/10 pt-7">
+            <Link to="/login" className="inline-flex items-center gap-2 text-[25px] text-white/75 transition hover:text-white">
+              <IconArrowLeft />
+              Return to Primary Login
             </Link>
           </div>
-        </div>
 
-        <div className="mt-12 grid w-full max-w-lg gap-6 sm:grid-cols-2 sm:gap-8">
-          <div className="flex gap-4">
+          <div className="mt-7 flex items-center justify-between rounded-xl border border-white/10 bg-black/45 px-3 py-2">
             <IconEncrypted />
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-white">Encrypted</p>
-              <p className="mt-1 text-xs leading-relaxed text-white/45">All reset requests are protected by end-to-end encryption.</p>
-            </div>
-          </div>
-          <div className="flex gap-4">
-            <IconSupport />
-            <div>
-              <p className="text-xs font-bold uppercase tracking-wider text-white">Support</p>
-              <p className="mt-1 text-xs leading-relaxed text-white/45">Need help? Our technician team is available 24/7.</p>
-            </div>
+            <IconNode />
           </div>
         </div>
       </div>
-
-      <footer className="absolute bottom-0 left-0 right-0 px-6 py-8">
-        <nav className="flex flex-wrap justify-center gap-x-6 gap-y-2">
-          {['About Us', 'Contact Us', 'Privacy Policy', 'Terms of Service'].map((label) => (
-            <a
-              key={label}
-              href="#"
-              className="text-[10px] font-bold uppercase tracking-[0.15em] text-white underline decoration-white/30 underline-offset-4 transition hover:decoration-white/60"
-            >
-              {label}
-            </a>
-          ))}
-        </nav>
-        <p className="mt-4 text-center text-[9px] font-medium uppercase tracking-[0.12em] text-white/40">
-          © 2024 VisionSecur Digital Flagship. All rights reserved.
-        </p>
-      </footer>
     </div>
   )
 }

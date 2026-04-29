@@ -233,10 +233,53 @@ export async function apiAdminOrderInvoiceBlob(id) {
   }
 }
 
-export async function apiAdminClients() {
+export async function apiAdminClients(params = {}) {
   try {
-    const res = await http.get('/api/admin/clients')
-    return Array.isArray(res.data) ? res.data : []
+    const res = await http.get('/api/admin/clients', {
+      params: {
+        q: params.q,
+        page: params.page ?? 1,
+        per_page: params.per_page ?? 50,
+      },
+    })
+    if (Array.isArray(res.data)) {
+      return {
+        data: res.data,
+        meta: { total: res.data.length, per_page: res.data.length || 1, current_page: 1, last_page: 1 },
+      }
+    }
+    return {
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      meta: res.data?.meta || { total: 0, per_page: 50, current_page: 1, last_page: 1 },
+    }
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminServiceRequests(params = {}) {
+  try {
+    const res = await http.get('/api/admin/service-requests', {
+      params: {
+        q: params.q,
+        status: params.status,
+        page: params.page ?? 1,
+        per_page: params.per_page ?? 20,
+      },
+    })
+    return {
+      data: Array.isArray(res.data?.data) ? res.data.data : [],
+      meta: res.data?.meta || { total: 0, per_page: 20, current_page: 1, last_page: 1 },
+    }
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminUpdateServiceRequest(id, body) {
+  try {
+    const res = await http.patch(`/api/admin/service-requests/${encodeURIComponent(id)}`, body)
+    return res.data
   } catch (error) {
     throw new Error(parseError(error))
   }

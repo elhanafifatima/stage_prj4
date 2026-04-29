@@ -98,6 +98,7 @@ export default function AdminSidebar() {
     pathname.startsWith('/admin/products')
   const ordersActive = pathname.startsWith('/admin/orders')
   const warehouseActive = pathname.startsWith('/admin/warehouse-layout')
+  const serviceRequestsActive = pathname.startsWith('/admin/service-requests')
 
   return (
     <aside
@@ -131,6 +132,10 @@ export default function AdminSidebar() {
         <Link to="/admin/analytics" className={itemCls(analyticsActive)} style={itemStyle(analyticsActive)}>
           <NavIconChart />
           Analytics
+        </Link>
+        <Link to="/admin/service-requests" className={itemCls(serviceRequestsActive)} style={itemStyle(serviceRequestsActive)}>
+          <NavIconHelp />
+          Service Requests
         </Link>
         <Link to="/admin/alerts" className={itemCls(pathname.startsWith('/admin/alerts'))} style={itemStyle(pathname.startsWith('/admin/alerts'))}>
           <NavIconLogs />

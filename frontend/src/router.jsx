@@ -14,6 +14,7 @@ import Register from './pages/Register.jsx'
 import ForgotPassword from './pages/ForgotPassword.jsx'
 import About from './pages/About.jsx'
 import Support from './pages/Support.jsx'
+import ServiceRequest from './pages/ServiceRequest.jsx'
 import Cart from './pages/Cart.jsx'
 import Checkout from './pages/Checkout.jsx'
 import ClientHubLayout from './layouts/ClientHubLayout.jsx'
@@ -28,6 +29,7 @@ import AdminProductEdit from './pages/AdminProductEdit.jsx'
 import AdminWarehouseMap from './pages/AdminWarehouseMap.jsx'
 import AdminOrders from './pages/AdminOrders.jsx'
 import AdminAnalytics from './pages/AdminAnalytics.jsx'
+import AdminServiceRequests from './pages/AdminServiceRequests.jsx'
 import RequireAdmin from './components/RequireAdmin.jsx'
 import RequireClient from './components/RequireClient.jsx'
 
@@ -41,6 +43,7 @@ export const router = createBrowserRouter([
       { path: 'checkout', element: <Checkout /> },
       { path: 'about', element: <About /> },
       { path: 'support', element: <Support /> },
+      { path: 'services', element: <ServiceRequest /> },
       { path: 'login', element: <Login /> },
       { path: 'register', element: <Register /> },
       { path: 'forgot-password', element: <ForgotPassword /> },
@@ -86,6 +89,7 @@ export const router = createBrowserRouter([
     children: [
       { index: true, element: <AdminDashboard /> },
       { path: 'analytics', element: <AdminAnalytics /> },
+      { path: 'service-requests', element: <AdminServiceRequests /> },
       { path: 'orders', element: <AdminOrders /> },
       { path: 'stock', element: <AdminStock /> },
       { path: 'alerts', element: <AdminAlerts /> },

@@ -29,7 +29,7 @@ class CartController extends Controller
         $cart = $this->resolveCart($clientId, $guestKey);
 
         return [
-            'lines' => $cart?->lines ?? [],
+            'lines' => $this->normalizedLines($cart?->lines ?? []),
             'updatedAt' => $cart?->updated_at?->toIso8601String(),
         ];
     }
@@ -44,6 +44,8 @@ class CartController extends Controller
             'lines.*.name' => ['required', 'string', 'max:300', new HumanText(2)],
             'lines.*.sku' => ['nullable', 'string'],
             'lines.*.image_url' => ['nullable', 'string'],
+            'lines.*.image' => ['nullable', 'string'],
+            'lines.*.imageUrl' => ['nullable', 'string'],
             'lines.*.quantity' => ['required', 'integer', 'min:0'],
             'lines.*.unitPrice' => ['required', 'numeric', 'min:0'],
         ]);
@@ -61,7 +63,10 @@ class CartController extends Controller
             abort(404, 'Client not found');
         }
 
-        $lines = array_values(array_filter($validated['lines'], fn ($l) => ($l['quantity'] ?? 0) > 0));
+        $lines = array_values(array_filter(
+            $this->normalizedLines($validated['lines']),
+            fn ($line) => ($line['quantity'] ?? 0) > 0
+        ));
 
         $cart = $this->resolveCart($clientId, $guestKey, forWrite: true);
 
@@ -83,9 +88,27 @@ class CartController extends Controller
         }
 
         return [
-            'lines' => $cart->lines,
+            'lines' => $this->normalizedLines($cart->lines ?? []),
             'updatedAt' => $cart->updated_at?->toIso8601String(),
         ];
+    }
+
+    private function normalizedLines(array $lines): array
+    {
+        return array_values(array_map(function ($line): array {
+            $row = is_array($line) ? $line : [];
+            $image = (string) ($row['image_url'] ?? $row['image'] ?? $row['imageUrl'] ?? '');
+
+            return [
+                'id' => (string) ($row['id'] ?? ''),
+                'name' => (string) ($row['name'] ?? 'Product'),
+                'sku' => isset($row['sku']) ? (string) $row['sku'] : null,
+                'image_url' => $image,
+                'image' => $image,
+                'quantity' => max(0, (int) ($row['quantity'] ?? 0)),
+                'unitPrice' => (float) ($row['unitPrice'] ?? $row['unit_price'] ?? 0),
+            ];
+        }, $lines));
     }
 
     private function assertClientCartAccess(Request $request, ?string $clientId): void

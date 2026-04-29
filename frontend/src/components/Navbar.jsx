@@ -61,6 +61,12 @@ export default function Navbar() {
           Customer support
         </Link>
         <Link
+          to="/services"
+          className="text-xs font-medium uppercase tracking-widest text-[#00e5ff]/80 hover:text-[#00e5ff]"
+        >
+          Services
+        </Link>
+        <Link
           to="/catalog"
           className="text-xs font-medium uppercase tracking-widest text-[#00e5ff]/80 hover:text-[#00e5ff]"
         >

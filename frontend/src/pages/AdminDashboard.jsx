@@ -140,7 +140,7 @@ export default function AdminDashboard() {
     let cancel = false
     ;(async () => {
       try {
-        const [{ data: orderRows }, clientRows, stats] = await Promise.all([
+        const [{ data: orderRows }, { data: clientRows }, stats] = await Promise.all([
           apiAdminOrders({ per_page: 500 }),
           apiAdminClients(),
           apiAdminOrderStats(),
