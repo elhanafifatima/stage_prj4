@@ -9,6 +9,7 @@ use App\Models\ShopCart;
 use App\Models\ShopOrder;
 use App\Models\User;
 use App\Support\ProductImageResolver;
+use App\Support\ProductImagesList;
 use Illuminate\Console\Command;
 use Illuminate\Support\Facades\Hash;
 
@@ -16,11 +17,13 @@ class RepairCommerceDataCommand extends Command
 {
     protected $signature = 'commerce:repair-data
                             {--dry-run : Preview changes only}
+                            {--allow-product-dedupe : Permanently DELETE duplicate products by SKU/name (off by default)}
+                            {--allow-commerce-prune : DELETE users not in the kept demo slice and wipe all orders/carts (off by default)}
                             {--target-clients=60 : Target number of clients to keep}
                             {--target-orders=90 : Target number of orders to keep}
                             {--target-carts=30 : Target number of carts to keep}';
 
-    protected $description = 'Repair product schema, normalize images, and rebalance clients/orders/carts to realistic demo data.';
+    protected $description = 'Repair product schema and category links. Destructive dedupe/prune steps are opt-in to avoid accidental data loss.';
 
     public function handle(ProductImageResolver $imageResolver): int
     {
@@ -39,15 +42,23 @@ class RepairCommerceDataCommand extends Command
         $categoryFixes = $this->normalizeCategories($dry);
         $this->info("Category links repaired: {$categoryFixes}");
 
-        $this->line('Step 3/5: removing duplicate products by SKU/name+model...');
-        $deduped = $this->dedupeProductsByName($dry);
-        $this->info("Duplicate products removed: {$deduped}");
+        if ($this->option('allow-product-dedupe')) {
+            $this->line('Step 3/5: removing duplicate products by SKU/name+model (--allow-product-dedupe)...');
+            $deduped = $this->dedupeProductsByName($dry);
+            $this->info("Duplicate products removed: {$deduped}");
+        } else {
+            $this->warn('Step 3/5 skipped: duplicate product removal is opt-in (pass --allow-product-dedupe).');
+        }
 
-        $this->line('Step 4/5: rebalancing clients/orders/carts dataset...');
-        $rebalance = $this->rebalanceDataset($dry, $targetClients, $targetOrders, $targetCarts);
-        $this->info('Clients kept/generated: '.$rebalance['clients']);
-        $this->info('Orders kept/generated: '.$rebalance['orders']);
-        $this->info('Carts kept/generated: '.$rebalance['carts']);
+        if ($this->option('allow-commerce-prune')) {
+            $this->line('Step 4/5: rebalancing clients/orders/carts (--allow-commerce-prune: destructive)...');
+            $rebalance = $this->rebalanceDataset($dry, $targetClients, $targetOrders, $targetCarts);
+            $this->info('Clients kept/generated: '.$rebalance['clients']);
+            $this->info('Orders kept/generated: '.$rebalance['orders']);
+            $this->info('Carts kept/generated: '.$rebalance['carts']);
+        } else {
+            $this->warn('Step 4/5 skipped: user/order/cart prune is opt-in (pass --allow-commerce-prune).');
+        }
 
         $this->line('Step 5/5: backfilling order client identity...');
         $orderFixes = $this->repairOrders($dry);
@@ -84,16 +95,24 @@ class RepairCommerceDataCommand extends Command
                 $dirty = true;
             }
 
-            $categoryKey = (string) ($product->category_key ?? $product->category_id ?? $product->catalog_category ?? '');
-            $categoryLabel = (string) ($product->category ?? '');
-            $assigned = $resolver->resolve($product, $categoryKey, $categoryLabel, $index, false);
-            if ((string) ($product->image_url ?? '') !== $assigned) {
-                $product->image_url = $assigned;
-                $dirty = true;
-            }
-            if ($product->images !== [$assigned]) {
-                $product->images = [$assigned];
-                $dirty = true;
+            $storedUrl = trim((string) ($product->image_url ?? ''));
+            if ($storedUrl !== '' && \App\Support\ProductPublicImageLocator::exists($storedUrl)) {
+                if ($product->images !== [$storedUrl]) {
+                    $product->images = [$storedUrl];
+                    $dirty = true;
+                }
+            } else {
+                $categoryKey = (string) ($product->category_key ?? $product->category_id ?? $product->catalog_category ?? '');
+                $categoryLabel = (string) ($product->category ?? '');
+                $assigned = $resolver->resolve($product, $categoryKey, $categoryLabel, $index, true);
+                if ((string) ($product->image_url ?? '') !== $assigned) {
+                    $product->image_url = $assigned;
+                    $dirty = true;
+                }
+                if ($product->images !== [$assigned]) {
+                    $product->images = [$assigned];
+                    $dirty = true;
+                }
             }
 
             if (! is_array($product->specs)) {
@@ -229,6 +248,7 @@ class RepairCommerceDataCommand extends Command
         if (str_contains($v, 'sensor') || str_contains($v, 'module') || str_contains($v, 'network') || str_contains($v, 'access control')) {
             return 'sensor_modules';
         }
+
         return 'surveillance_cameras';
     }
 
@@ -313,7 +333,7 @@ class RepairCommerceDataCommand extends Command
                 'client_id' => (string) $client->getKey(),
                 'client_name' => (string) ($client->display_name ?? $client->name ?? 'Client'),
                 'client_email' => (string) ($client->email ?? ''),
-                'order_number' => 'VS-'.str_pad((string) (1000 + $i), 4, '0', STR_PAD_LEFT),
+                'order_number' => 'SL-'.str_pad((string) (1000 + $i), 4, '0', STR_PAD_LEFT),
                 'placed_at' => now()->subDays($i % 60),
                 'status' => ['Processing', 'Shipped', 'Delivered', 'Canceled'][$i % 4],
                 'total' => $total,
@@ -395,7 +415,7 @@ class RepairCommerceDataCommand extends Command
                 $targetName = $targetId === 'guest' ? 'Guest' : 'Deleted User';
             }
             if ($targetEmail === '') {
-                $targetEmail = $targetId === 'guest' ? 'guest@visionsecur.local' : 'deleted@visionsecur.local';
+                $targetEmail = $targetId === 'guest' ? 'guest@securled.local' : 'deleted@securled.local';
             }
 
             $dirty = false;
@@ -456,18 +476,6 @@ class RepairCommerceDataCommand extends Command
 
     private function normalizeImageArray(mixed $images): array
     {
-        if (is_array($images)) {
-            return array_values(array_filter(array_map(fn ($value) => is_string($value) ? trim($value) : '', $images)));
-        }
-
-        if (is_string($images) && trim($images) !== '') {
-            $decoded = json_decode($images, true);
-            if (is_array($decoded)) {
-                return array_values(array_filter(array_map(fn ($value) => is_string($value) ? trim($value) : '', $decoded)));
-            }
-        }
-
-        return [];
+        return ProductImagesList::coerce($images);
     }
-
 }

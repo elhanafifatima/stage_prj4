@@ -12,11 +12,11 @@ class ProductCatalogOrganizer
     /**
      * @return array{deduplicated:int, updated:int, categories_created:int, report:list<array<string,mixed>>}
      */
-    public function run(bool $dryRun = false): array
+    public function run(bool $dryRun = false, bool $allowDeleteDuplicateProducts = false): array
     {
         $definitions = ProductCategoryTaxonomy::definitions();
         $categoriesCreated = $this->syncCategories($definitions, $dryRun);
-        $deduplicated = $this->deduplicateProducts($dryRun);
+        $deduplicated = $allowDeleteDuplicateProducts ? $this->deduplicateProducts($dryRun) : 0;
         $updated = 0;
         $report = [];
 
@@ -217,4 +217,3 @@ class ProductCatalogOrganizer
         return $removed;
     }
 }
-

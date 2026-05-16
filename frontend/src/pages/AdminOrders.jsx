@@ -9,12 +9,12 @@ import {
   apiAdminUpdateOrder,
 } from '../api/adminApi.js'
 import { useToast } from '../context/ToastContext.jsx'
-import { VS } from '../theme/precisionLens.js'
+import { ADMIN } from '../theme/precisionLens.js'
 
-const surface = '#121212'
-const card = '#1A1A1A'
-const muted = '#A1A1AA'
-const gradientBtn = `linear-gradient(135deg, ${VS.coralFrom}, ${VS.coralTo})`
+const surface = '#ffffff'
+const card = '#ffffff'
+const muted = '#6B7280'
+const gradientBtn = `linear-gradient(135deg, ${ADMIN.coralFrom}, ${ADMIN.coralTo})`
 
 const FILTERS = [
   { key: 'ALL', label: 'ALL' },
@@ -221,7 +221,7 @@ export default function AdminOrders() {
         <h1 className="text-2xl font-bold tracking-tight text-white lg:text-3xl">Orders</h1>
         <p className="mt-1 text-sm" style={{ color: muted }}>
           Fulfillment queue and customer shipments —{' '}
-          <Link to="/admin" className="underline-offset-2 hover:underline" style={{ color: VS.coralFrom }}>
+          <Link to="/admin" className="underline-offset-2 hover:underline" style={{ color: ADMIN.coralFrom }}>
             Back to dashboard
           </Link>
         </p>
@@ -233,7 +233,7 @@ export default function AdminOrders() {
             Total orders today
           </p>
           <p className="mt-2 text-3xl font-black text-white">{ordersToday}</p>
-          <p className="mt-1 text-xs" style={{ color: VS.coralFrom }}>
+          <p className="mt-1 text-xs" style={{ color: ADMIN.coralFrom }}>
             {deltaStr} vs yesterday
           </p>
         </div>
@@ -338,7 +338,7 @@ export default function AdminOrders() {
                     <td className="px-5 py-4">
                       <p className="text-white">{r.user?.name || r.customerName || 'Guest'}</p>
                       <p className="mt-0.5 text-xs break-all" style={{ color: muted }}>
-                        {r.user?.email || 'guest@visionsecur.local'}
+                        {r.user?.email || 'guest@securled.local'}
                       </p>
                       <p className="text-xs" style={{ color: muted }}>
                         {r.user?.phone || '—'}
@@ -427,7 +427,7 @@ export default function AdminOrders() {
             ) : detail ? (
               <div className="p-8 pt-14">
                 <h2 className="text-lg font-bold text-white">Order details</h2>
-                <p className="mt-1 font-mono text-sm" style={{ color: VS.coralFrom }}>
+                <p className="mt-1 font-mono text-sm" style={{ color: ADMIN.coralFrom }}>
                   {detail.displayOrderId}
                 </p>
 

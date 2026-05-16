@@ -1,5 +1,6 @@
 import { memo, useEffect, useRef, useState } from 'react'
 import { postChatbotMessage } from '../api/chatbotApi.js'
+import ProductImage from './ProductImage.jsx'
 import { PL } from '../theme/precisionLens.js'
 
 function looksLikeRandomConsonants(text) {
@@ -23,27 +24,27 @@ function formatMad(n) {
 const ProductCard = memo(function ProductCard({ product }) {
   if (!product?.name) return null
   const img = product.image || product.image_url
+  const category = (product.category || '').trim()
   const desc = (product.description || '').trim()
   const short = desc.length > 220 ? `${desc.slice(0, 220)}…` : desc
   const stock = product.stock_quantity ?? product.stock ?? 0
 
   return (
     <div className="mt-2 overflow-hidden rounded-lg border border-white/10 bg-[#141414]">
-      {img ? (
-        <div className="relative aspect-[16/10] w-full bg-black">
-          <img
-            src={img}
-            alt={product.name}
-            className="h-full w-full object-contain"
-            loading="lazy"
-            onError={(e) => {
-              e.currentTarget.style.display = 'none'
-            }}
-          />
-        </div>
-      ) : null}
+      <div className="relative aspect-[16/10] w-full border-b border-white/10 bg-neutral-200/10">
+        <ProductImage
+          src={img}
+          alt={product.name}
+          aspectClass="h-full w-full"
+          className="rounded-none border-0"
+          imgClassName="object-contain"
+        />
+      </div>
       <div className="space-y-1.5 p-3">
         <p className="text-xs font-black uppercase tracking-wide text-white">{product.name}</p>
+        {category ? (
+          <p className="text-[10px] font-bold uppercase tracking-wider text-white/45">{category}</p>
+        ) : null}
         {product.sku ? (
           <p className="font-mono text-[10px] text-white/45">SKU {product.sku}</p>
         ) : null}
@@ -216,7 +217,7 @@ export default function ChatWidget() {
       {open ? (
         <div className="flex h-[min(85vh,520px)] w-[min(100vw-2rem,380px)] flex-col overflow-hidden rounded-xl border border-white/10 bg-[#0a0a0a] shadow-2xl">
           <div className="flex items-center justify-between border-b border-white/10 px-4 py-3">
-            <span className="text-sm font-black uppercase tracking-wide text-white">VisionSecur Assistant</span>
+            <span className="text-sm font-black uppercase tracking-wide text-white">SecurLed Assistant</span>
             <button type="button" onClick={() => setOpen(false)} className="text-white/50 hover:text-white" aria-label="Close">
               <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
                 <path strokeLinecap="round" d="M6 6l12 12M18 6L6 18" />

@@ -1,97 +1,53 @@
 import { Link } from 'react-router-dom'
-import { PL } from '../theme/precisionLens.js'
+import { BRAND, PL } from '../theme/precisionLens.js'
 
 export default function Footer() {
+  const links = [
+    { label: 'Field services', to: '/services' },
+    { label: 'Support', to: '/support' },
+    { label: 'Privacy Policy', href: '#' },
+    { label: 'Shipping', href: '#' },
+    { label: 'Returns', href: '#' },
+    { label: 'Terms of Service', href: '#' },
+  ]
+
   return (
-    <footer className="border-t border-white/[0.06] bg-black px-6 py-16 md:px-10 md:py-20">
+    <footer className="border-t px-6 py-14 md:px-10 md:py-16" style={{ backgroundColor: PL.cream, borderColor: PL.border }}>
       <div className="mx-auto max-w-7xl">
-        <div className="grid gap-12 md:grid-cols-12 md:gap-8">
-          <div className="md:col-span-4">
-            <p className="text-xl font-black tracking-tight">
-              <span style={{ color: PL.red }}>PRECISION</span>{' '}
-              <span className="text-white">LENS</span>
+        <div className="flex flex-col gap-10 md:flex-row md:items-start md:justify-between">
+          <div>
+            <p className="text-lg font-extrabold tracking-tight" style={{ color: PL.navy }}>
+              {BRAND.storeLockup}
             </p>
-            <p className="mt-4 max-w-sm text-sm leading-relaxed text-white/50">
-              High-contrast optics for professionals who demand fidelity in every frame — from cinema glass to
-              industrial imaging.
+            <p className="mt-3 max-w-sm text-sm leading-relaxed" style={{ color: PL.muted }}>
+              {BRAND.footerLine}
             </p>
           </div>
-          <div className="grid grid-cols-2 gap-8 sm:grid-cols-3 md:col-span-8 md:justify-end">
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/35">Support</p>
-              <ul className="mt-4 space-y-3 text-sm text-white/70">
-                <li>
-                  <a href="#" className="transition hover:text-white">
-                    Digital guides
-                  </a>
-                </li>
-                <li>
-                  <Link to="/support" className="transition hover:text-white">
-                    Contact
-                  </Link>
-                </li>
-                <li>
-                  <a href="#" className="transition hover:text-white">
-                    Warranty
-                  </a>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/35">Shop</p>
-              <ul className="mt-4 space-y-3 text-sm text-white/70">
-                <li>
-                  <Link to="/catalog" className="transition hover:text-white">
-                    Catalog
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/catalog?cat=cine_lenses" className="transition hover:text-white">
-                    Lenses
-                  </Link>
-                </li>
-                <li>
-                  <Link to="/cart" className="transition hover:text-white">
-                    Basket
-                  </Link>
-                </li>
-              </ul>
-            </div>
-            <div>
-              <p className="text-[10px] font-black uppercase tracking-[0.25em] text-white/35">Connect</p>
-              <ul className="mt-4 space-y-3 text-sm text-white/70">
-                <li>
-                  <a href="#" className="transition hover:text-white">
-                    Instagram
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition hover:text-white">
-                    TikTok
-                  </a>
-                </li>
-                <li>
-                  <a href="#" className="transition hover:text-white">
-                    YouTube
-                  </a>
-                </li>
-              </ul>
-            </div>
-          </div>
+          <nav className="flex flex-wrap gap-x-8 gap-y-3 text-sm" style={{ color: PL.muted }}>
+            {links.map((x) =>
+              x.to ? (
+                <Link key={x.label} to={x.to} className="transition hover:opacity-80" style={{ color: PL.navy }}>
+                  {x.label}
+                </Link>
+              ) : (
+                <a key={x.label} href={x.href} className="transition hover:opacity-80">
+                  {x.label}
+                </a>
+              ),
+            )}
+          </nav>
         </div>
-        <div className="mt-14 flex flex-wrap items-center justify-between gap-4 border-t border-white/[0.06] pt-8 text-[10px] font-bold uppercase tracking-wider text-white/35">
-          <span>© {new Date().getFullYear()} VisionSecur</span>
-          <div className="flex gap-6">
-            <a href="#" className="hover:text-white/60">
-              Privacy
-            </a>
-            <a href="#" className="hover:text-white/60">
-              Terms
-            </a>
-            <Link to="/register" className="hover:text-white/60">
-              Join
-            </Link>
-          </div>
+        <div
+          className="mt-12 flex flex-wrap items-center justify-between gap-4 border-t pt-8 text-xs"
+          style={{ borderColor: PL.border, color: PL.muted }}
+        >
+          <span>
+            © {new Date().getFullYear()} {BRAND.copyrightEntity}. {BRAND.footerLine}
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="h-2 w-2 rounded-full bg-emerald-500" aria-hidden />
+            System operational
+          </span>
         </div>
       </div>
     </footer>

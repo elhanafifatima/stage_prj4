@@ -1,9 +1,9 @@
-import { VS } from '../theme/precisionLens.js'
+import { ADMIN } from '../theme/precisionLens.js'
 
 const bg = '#000000'
 const card = '#1E1E1E'
 const muted = '#A1A1AA'
-const accent = VS.red
+const accent = ADMIN.red
 
 export default function AdminAlerts() {
   return (

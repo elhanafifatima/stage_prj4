@@ -39,7 +39,7 @@ export default function Navbar() {
   return (
     <header className="absolute inset-x-0 top-0 z-20 flex items-center justify-between px-6 py-5 md:px-12 lg:px-16">
       <Link to="/" className="text-lg font-semibold tracking-tight text-white md:text-xl">
-        VisionSecur
+        SecurLed
       </Link>
       <nav className="flex items-center gap-6 text-white/90">
         <Link

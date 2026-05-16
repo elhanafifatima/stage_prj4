@@ -1,17 +1,7 @@
 import axios from 'axios'
+import { resolveLaravelApiBase } from '../lib/apiBase.js'
 
-function resolveApiBase() {
-  const envBase = import.meta.env.VITE_API_URL
-  if (envBase && String(envBase).trim() !== '') {
-    return String(envBase).trim()
-  }
-  if (typeof window !== 'undefined' && window.location?.port === '5173') {
-    return ''
-  }
-  return 'http://127.0.0.1:8000'
-}
-
-const base = resolveApiBase()
+const base = resolveLaravelApiBase()
 
 const http = axios.create({
   baseURL: base,

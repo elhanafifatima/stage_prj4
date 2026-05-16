@@ -8,30 +8,30 @@ import {
   setAdminRefreshToken,
   setAdminToken,
 } from '../lib/authTokens.js'
+import { resolveLaravelApiBase } from '../lib/apiBase.js'
 
-function resolveApiBase() {
-  const envBase = import.meta.env.VITE_API_URL
-  if (envBase && String(envBase).trim() !== '') {
-    return String(envBase).trim()
-  }
-  if (typeof window !== 'undefined' && window.location?.port === '5173') {
-    return ''
-  }
-  return 'http://127.0.0.1:8000'
-}
-
-const base = resolveApiBase()
+const base = resolveLaravelApiBase()
 
 function parseError(error) {
   const data = error?.response?.data
+  const status = error?.response?.status
   if (data?.message) {
-    return data.message
+    return String(data.message)
   }
   if (data?.errors && typeof data.errors === 'object') {
     const first = Object.values(data.errors)[0]
     if (Array.isArray(first) && first[0]) {
       return String(first[0])
     }
+  }
+  if (status === 403) {
+    return 'Access denied — check admin email allow list (ADMIN_EMAILS).'
+  }
+  if (status === 401) {
+    return 'Invalid email or password.'
+  }
+  if (status === 0 || error?.code === 'ERR_NETWORK') {
+    return 'Cannot reach API — start Laravel on http://127.0.0.1:8000'
   }
   return error?.message || 'Request failed'
 }
@@ -95,10 +95,27 @@ http.interceptors.response.use(
 )
 
 export async function apiAdminLogin(email, password) {
+  const normalizedEmail = String(email || '').trim().toLowerCase()
   try {
-    const res = await http.post('/api/auth/admin/login', { email, password })
+    if (import.meta.env.DEV) {
+      console.info('[adminAuth] POST /api/auth/admin/login', { email: normalizedEmail, baseURL: base })
+    }
+    const res = await http.post('/api/auth/admin/login', {
+      email: normalizedEmail,
+      password,
+    })
+    if (import.meta.env.DEV) {
+      console.info('[adminAuth] login OK', { adminId: res.data?.admin?.id })
+    }
     return res.data
   } catch (error) {
+    if (import.meta.env.DEV) {
+      console.warn('[adminAuth] login failed', {
+        status: error?.response?.status,
+        data: error?.response?.data,
+        message: parseError(error),
+      })
+    }
     throw new Error(parseError(error))
   }
 }
@@ -280,6 +297,15 @@ export async function apiAdminUpdateServiceRequest(id, body) {
   try {
     const res = await http.patch(`/api/admin/service-requests/${encodeURIComponent(id)}`, body)
     return res.data
+  } catch (error) {
+    throw new Error(parseError(error))
+  }
+}
+
+export async function apiAdminDeleteServiceRequest(id) {
+  try {
+    const res = await http.delete(`/api/admin/service-requests/${encodeURIComponent(id)}`)
+    return res.data || {}
   } catch (error) {
     throw new Error(parseError(error))
   }

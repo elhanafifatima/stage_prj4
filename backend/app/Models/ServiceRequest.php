@@ -17,6 +17,7 @@ class ServiceRequest extends Model
     }
 
     protected $fillable = [
+        'client_id',
         'full_name',
         'email',
         'phone',

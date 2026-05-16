@@ -10,15 +10,17 @@ final class ProductImageResolver
     /** @var array<string, list<string>> */
     private const KEYWORD_HINTS = [
         'storage_devices' => ['ssd', 'nvme', 'm.2', 'hdd', 'hard drive', 'storage', 'nas', 'sata', 'surveillance drive'],
-        'surveillance_cameras' => ['camera', 'cctv', 'ptz', 'dome', 'bullet', 'ip cam', 'surveillance camera', 'dvr', 'nvr', 'xvr', 'recorder'],
+        'surveillance_cameras' => ['camera', 'cctv', 'ptz', 'dome', 'bullet', 'ip cam', 'surveillance camera'],
         'sensor_modules' => ['sensor', 'module', 'detector', 'relay', 'pcb', 'board', 'arduino', 'esp32'],
         'cinema_lenses' => ['lens', 'optics', 'zoom lens', 'prime lens', 'cine'],
+        'access_control' => ['access control', 'card reader', 'badge', 'turnstile', 'door controller', 'intercom'],
+        'dvr_nvr_systems' => ['dvr', 'nvr', 'xvr', 'recorder', 'video recorder'],
+        'networking_equipment' => ['switch', 'router', 'poe', 'network', 'ethernet', 'patch panel'],
     ];
 
     public function __construct(
         private readonly CategoryProductImageService $categoryImageService
-    ) {
-    }
+    ) {}
 
     public function resetRotationState(): void
     {
@@ -27,6 +29,11 @@ final class ProductImageResolver
 
     public function resolve(Product $product, string $categoryKey, string $categoryLabel, int $position = 0, bool $keepExisting = true): string
     {
+        $fromName = ProductImagePaths::pathForProduct($product);
+        if ($fromName !== null && $this->localFileExists($fromName)) {
+            return $fromName;
+        }
+
         $preferred = trim((string) ($product->image_url ?? ''));
         if ($keepExisting && $this->isUsableProductSpecificPath($preferred)) {
             return $preferred;
@@ -35,6 +42,7 @@ final class ProductImageResolver
         $filename = trim((string) ($product->image_filename ?? ''));
         if ($keepExisting && $filename !== '' && $this->localFileExists('/images/products/'.$filename)) {
             $path = '/images/products/'.$filename;
+
             return $path;
         }
 
@@ -50,17 +58,30 @@ final class ProductImageResolver
 
     private function isUsableProductSpecificPath(string $path): bool
     {
+        $path = trim($path);
         if ($path === '') {
             return false;
         }
-        if (str_starts_with($path, '/images/products/') && $this->localFileExists($path)) {
+        $lower = strtolower($path);
+        if (str_contains($lower, 'unsplash.com') || str_contains($lower, 'placehold.co')) {
+            return false;
+        }
+        if (! Product::imageUrlPassesPolicy($path)) {
+            return false;
+        }
+        if (str_starts_with($lower, 'http://') || str_starts_with($lower, 'https://')) {
+            return true;
+        }
+        if (str_starts_with($path, '/images/products/')) {
             return true;
         }
         if ($path === $this->categoryImageService->defaultImagePath()) {
             return true;
         }
 
-        return false;
+        return str_starts_with($path, '/images/categories/')
+            || str_starts_with($path, '/images/generated/')
+            || str_starts_with($path, '/images/default/');
     }
 
     private function inferSemanticKey(Product $product, string $categoryKey, string $categoryLabel): string
@@ -71,6 +92,7 @@ final class ProductImageResolver
             (string) $product->description,
             (string) $product->category,
             (string) $product->category_id,
+            (string) ($product->category_key ?? ''),
             (string) $product->catalog_category,
             $categoryKey,
             $categoryLabel,
@@ -91,17 +113,6 @@ final class ProductImageResolver
 
     private function localFileExists(string $publicPath): bool
     {
-        $relative = ltrim($publicPath, '/\\');
-        $frontend = $this->frontendPublicPath().DIRECTORY_SEPARATOR.str_replace('/', DIRECTORY_SEPARATOR, $relative);
-        $backend = public_path(str_replace('/', DIRECTORY_SEPARATOR, $relative));
-
-        return is_file($frontend) || is_file($backend);
+        return ProductPublicImageLocator::exists($publicPath);
     }
-
-    private function frontendPublicPath(): string
-    {
-        return base_path('..'.DIRECTORY_SEPARATOR.'frontend'.DIRECTORY_SEPARATOR.'public');
-    }
-
 }
-

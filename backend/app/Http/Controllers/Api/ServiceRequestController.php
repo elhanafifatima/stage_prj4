@@ -4,9 +4,12 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\ServiceRequest;
+use App\Models\User;
 use App\Rules\HumanText;
+use App\Rules\PhoneDigits;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
+use Tymon\JWTAuth\Facades\JWTAuth;
 
 class ServiceRequestController extends Controller
 {
@@ -17,19 +20,29 @@ class ServiceRequestController extends Controller
         $validated = $request->validate([
             'fullName' => ['required', 'string', 'max:200', new HumanText(2)],
             'email' => ['required', 'email', 'max:255'],
-            'phone' => ['required', 'string', 'max:60'],
+            'phone' => ['required', 'string', 'max:32', new PhoneDigits],
             'address' => ['required', 'string', 'max:400', new HumanText(2)],
-            'serviceType' => ['required', Rule::in(['installation', 'repair_maintenance', 'security_consultation'])],
+            'serviceType' => ['required', Rule::in([
+                'camera_installation',
+                'camera_repair',
+                'installation',
+                'repair_maintenance',
+                'security_consultation',
+            ])],
             'description' => ['required', 'string', 'max:4000', new HumanText(8)],
             'preferredAppointmentDate' => ['required', 'date', 'after_or_equal:today'],
         ]);
 
+        $clientId = $this->optionalAuthenticatedClientId($request);
+        $serviceType = $this->normalizeServiceType((string) $validated['serviceType']);
+
         $row = ServiceRequest::create([
+            'client_id' => $clientId,
             'full_name' => $validated['fullName'],
             'email' => strtolower(trim((string) $validated['email'])),
-            'phone' => trim((string) $validated['phone']),
+            'phone' => preg_replace('/\D+/', '', (string) $validated['phone']) ?? '',
             'address' => trim((string) $validated['address']),
-            'service_type' => $validated['serviceType'],
+            'service_type' => $serviceType,
             'description' => trim((string) $validated['description']),
             'preferred_appointment_date' => $validated['preferredAppointmentDate'],
             'status' => 'pending',
@@ -37,6 +50,29 @@ class ServiceRequestController extends Controller
         ]);
 
         return response()->json($this->transform($row), 201);
+    }
+
+    public function indexForClient(Request $request, string $id)
+    {
+        $client = User::query()->where('_id', $id)->where('role', 'client')->first();
+        if (! $client) {
+            abort(404);
+        }
+
+        $email = strtolower(trim((string) ($client->email ?? '')));
+        $query = ServiceRequest::query()->orderByDesc('created_at');
+        $query->where(function ($sub) use ($id, $email) {
+            $sub->where('client_id', $id);
+            if ($email !== '') {
+                $sub->orWhere('email', $email);
+            }
+        });
+
+        $rows = $query->get();
+
+        return response()->json([
+            'data' => $rows->map(fn (ServiceRequest $row) => $this->transform($row))->values(),
+        ]);
     }
 
     public function adminIndex(Request $request)
@@ -99,10 +135,49 @@ class ServiceRequestController extends Controller
         return response()->json($this->transform($row->fresh()));
     }
 
+    public function adminDestroy(string $id)
+    {
+        $row = ServiceRequest::query()->find($id);
+        if (! $row) {
+            abort(404);
+        }
+        $row->delete();
+
+        return response()->json(['message' => 'Service request deleted']);
+    }
+
+    private function normalizeServiceType(string $raw): string
+    {
+        return match ($raw) {
+            'installation', 'camera_installation' => 'camera_installation',
+            'repair_maintenance', 'security_consultation', 'camera_repair' => 'camera_repair',
+            default => $raw,
+        };
+    }
+
+    private function optionalAuthenticatedClientId(Request $request): ?string
+    {
+        if (! $request->bearerToken()) {
+            return null;
+        }
+
+        try {
+            $user = JWTAuth::parseToken()->authenticate();
+            if ($user instanceof User && ($user->role ?? 'client') === 'client') {
+                return (string) $user->getKey();
+            }
+        } catch (\Throwable) {
+            // Invalid or expired token: treat as guest submission.
+        }
+
+        return null;
+    }
+
     private function transform(ServiceRequest $row): array
     {
         return [
             'id' => (string) $row->getKey(),
+            'clientId' => $row->client_id !== null && $row->client_id !== '' ? (string) $row->client_id : null,
             'fullName' => (string) $row->full_name,
             'email' => (string) $row->email,
             'phone' => (string) $row->phone,

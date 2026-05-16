@@ -11,16 +11,15 @@ import {
 } from 'recharts'
 import { apiAdminClients, apiAdminOrders, apiAdminOrderStats } from '../api/adminApi.js'
 import { useToast } from '../context/ToastContext.jsx'
-import { VS } from '../theme/precisionLens.js'
+import { BRAND, ADMIN } from '../theme/precisionLens.js'
 
-const accent = VS.red
-const bg = '#000000'
-const card = '#1E1E1E'
-const muted = '#A1A1AA'
+const accent = ADMIN.red
+const card = ADMIN.card
+const muted = ADMIN.muted
 
 function IconBoxTeal() {
   return (
-    <div className="flex h-11 w-11 items-center justify-center rounded-lg" style={{ backgroundColor: 'rgba(211,47,47,0.18)' }}>
+    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-red-50">
       <svg className="h-5 w-5" style={{ color: accent }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
         <path strokeLinecap="round" strokeLinejoin="round" d="M20 7l-8-4-8 4m16 0l-8 4m8-4v10l-8 4m0-10L4 7m8 4v10M4 7v10l8 4" />
       </svg>
@@ -31,7 +30,7 @@ function IconBoxTeal() {
 function IconWalletPurple() {
   const c = '#A78BFA'
   return (
-    <div className="flex h-11 w-11 items-center justify-center rounded-lg" style={{ backgroundColor: 'rgba(167,139,250,0.15)' }}>
+    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-blue-50">
       <svg className="h-5 w-5" style={{ color: c }} fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
         <path strokeLinecap="round" strokeLinejoin="round" d="M21 12c0 1.657-1.567 3-3.5 3H17v2.25A2.25 2.25 0 0 1 14.75 19.5h-9.5A2.25 2.25 0 0 1 3 17.25V8.25A2.25 2.25 0 0 1 5.25 6H6c1.933 0 3.5 1.343 3.5 3v.75M9 6h7.125c.621 0 1.125.504 1.125 1.125v11.25c0 .621-.504 1.125-1.125 1.125H9a3 3 0 0 1-3-3V9a3 3 0 0 1 3-3Z" />
       </svg>
@@ -41,8 +40,8 @@ function IconWalletPurple() {
 
 function IconWarningRed() {
   return (
-    <div className="flex h-11 w-11 items-center justify-center rounded-lg" style={{ backgroundColor: 'rgba(248,113,113,0.12)' }}>
-      <svg className="h-5 w-5 text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-red-50">
+      <svg className="h-5 w-5 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
         <path strokeLinecap="round" strokeLinejoin="round" d="M12 9v4m0 4h.01M10.29 3.86 1.82 18a2 2 0 0 0 1.99 2.14h14.38a2 2 0 0 0 1.99-2.14L13.71 3.86a2 2 0 0 0-3.42 0Z" />
       </svg>
     </div>
@@ -51,8 +50,8 @@ function IconWarningRed() {
 
 function IconTruck() {
   return (
-    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-white/[0.06]">
-      <svg className="h-5 w-5 text-white/90" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+    <div className="flex h-11 w-11 items-center justify-center rounded-lg bg-slate-100">
+      <svg className="h-5 w-5 text-slate-700" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
         <path strokeLinecap="round" strokeLinejoin="round" d="M8.25 18.75a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm12 0a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3Zm-9-3.75h3.75m-9-3H12M3.375 5.25h9.75v9.75h-9.75V5.25Zm9.75 0 2.25 4.5h3.75v5.25h-3.75" />
       </svg>
     </div>
@@ -77,7 +76,7 @@ function TrendDownRed() {
 
 function TrendFlat() {
   return (
-    <svg className="h-5 w-5 text-white/35" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
+    <svg className="h-5 w-5 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2">
       <path strokeLinecap="round" strokeLinejoin="round" d="M4 12h16" />
     </svg>
   )
@@ -85,7 +84,7 @@ function TrendFlat() {
 
 function IconSearch() {
   return (
-    <svg className="h-4 w-4 text-white/40" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+    <svg className="h-4 w-4 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
       <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.2-4.2M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
     </svg>
   )
@@ -93,7 +92,7 @@ function IconSearch() {
 
 function IconUser() {
   return (
-    <svg className="h-5 w-5 text-white/80" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+    <svg className="h-5 w-5 text-slate-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
       <path strokeLinecap="round" strokeLinejoin="round" d="M16 7a4 4 0 1 1-8 0 4 4 0 0 1 8 0ZM4 21a8 8 0 0 1 16 0" />
     </svg>
   )
@@ -109,14 +108,14 @@ function IconEfficiency() {
 
 function StatCard({ icon, title, value, sub, subColor }) {
   return (
-    <div className="rounded-xl border border-white/[0.06] p-5" style={{ backgroundColor: card }}>
+    <div className="rounded-xl border border-slate-200 p-5 shadow-sm" style={{ backgroundColor: card }}>
       <div className="flex items-start justify-between gap-3">
         {icon}
         <div className="min-w-0 text-right">
           <p className="text-xs font-medium uppercase tracking-wider" style={{ color: muted }}>
             {title}
           </p>
-          <p className="mt-2 text-2xl font-bold tracking-tight text-white">{value}</p>
+          <p className="mt-2 text-2xl font-bold tracking-tight text-slate-900">{value}</p>
           {sub ? (
             <p className="mt-1 text-xs" style={{ color: subColor || muted }}>
               {sub}
@@ -187,7 +186,7 @@ export default function AdminDashboard() {
       orders.slice(0, 8).map((o) => ({
         id: o.id,
         name: o.user?.name || o.shipTo?.fullName || o.customerName || 'Guest',
-        email: o.user?.email || o.shipTo?.email || 'guest@visionsecur.local',
+        email: o.user?.email || o.shipTo?.email || 'guest@securled.local',
         phone: o.user?.phone || '—',
         sku: o.orderNumber || 'N/A',
         category: `${o.lines?.length || 0} line(s)`,
@@ -200,29 +199,29 @@ export default function AdminDashboard() {
   )
 
   return (
-    <div className="min-h-full px-6 py-8 lg:px-10 lg:py-10" style={{ backgroundColor: bg }}>
+    <div className="min-h-full px-6 py-8 lg:px-10 lg:py-10" style={{ backgroundColor: ADMIN.pageBg }}>
       <header className="mb-10 flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight text-white lg:text-4xl">Inventory Command Center</h1>
+          <h1 className="text-3xl font-bold tracking-tight text-slate-900 lg:text-4xl">System overview</h1>
           <p className="mt-2 text-sm lg:text-base" style={{ color: muted }}>
-            Real-time status of your VisionSecur operations
+            Real-time status of your SecurLed operations
           </p>
         </div>
         <div className="flex items-center gap-3">
           <div
-            className="flex flex-1 items-center gap-2 rounded-lg border border-white/[0.08] px-3 py-2.5 lg:w-72"
+            className="flex flex-1 items-center gap-2 rounded-lg border border-slate-200 px-3 py-2.5 lg:w-72"
             style={{ backgroundColor: card }}
           >
             <IconSearch />
             <input
               type="search"
               placeholder="Search components..."
-              className="min-w-0 flex-1 bg-transparent text-sm text-white placeholder:text-white/35 focus:outline-none"
+              className="min-w-0 flex-1 bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
             />
           </div>
           <button
             type="button"
-            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.06] transition hover:bg-white/[0.1]"
+            className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full border border-slate-200 bg-slate-50 transition hover:bg-slate-100"
             aria-label="Profile"
           >
             <IconUser />
@@ -263,20 +262,20 @@ export default function AdminDashboard() {
       </section>
 
       <section className="mb-10 grid grid-cols-1 gap-6 lg:grid-cols-2">
-        <div className="rounded-xl border border-white/[0.06] p-5" style={{ backgroundColor: card }}>
-          <h2 className="text-sm font-semibold text-white">Volume overview</h2>
+        <div className="rounded-xl border border-slate-200 p-5" style={{ backgroundColor: card }}>
+          <h2 className="text-sm font-semibold text-slate-900">Volume overview</h2>
           <p className="mt-1 text-xs" style={{ color: muted }}>
             Products, orders, and registered clients
           </p>
           <div className="mt-4 h-64 w-full min-w-0">
             <ResponsiveContainer width="100%" height="100%">
               <BarChart data={volumeChartData} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="label" tick={{ fill: '#A1A1AA', fontSize: 11 }} axisLine={{ stroke: 'rgba(255,255,255,0.1)' }} />
-                <YAxis tick={{ fill: '#A1A1AA', fontSize: 11 }} axisLine={false} allowDecimals={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="label" tick={{ fill: '#64748B', fontSize: 11 }} axisLine={{ stroke: '#e2e8f0' }} />
+                <YAxis tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} allowDecimals={false} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: '#1E1E1E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8 }}
-                  labelStyle={{ color: '#fff' }}
+                  contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: 8 }}
+                  labelStyle={{ color: '#0f172a' }}
                   itemStyle={{ color: accent }}
                 />
                 <Bar dataKey="value" fill={accent} radius={[6, 6, 0, 0]} />
@@ -284,8 +283,8 @@ export default function AdminDashboard() {
             </ResponsiveContainer>
           </div>
         </div>
-        <div className="rounded-xl border border-white/[0.06] p-5" style={{ backgroundColor: card }}>
-          <h2 className="text-sm font-semibold text-white">Revenue vs monthly goal</h2>
+        <div className="rounded-xl border border-slate-200 p-5" style={{ backgroundColor: card }}>
+          <h2 className="text-sm font-semibold text-slate-900">Revenue vs monthly goal</h2>
           <p className="mt-1 text-xs" style={{ color: muted }}>
             Progress uses the configured dashboard target
           </p>
@@ -298,11 +297,11 @@ export default function AdminDashboard() {
                 ]}
                 margin={{ top: 8, right: 8, left: 0, bottom: 0 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="rgba(255,255,255,0.06)" />
-                <XAxis dataKey="label" tick={{ fill: '#A1A1AA', fontSize: 11 }} />
-                <YAxis tick={{ fill: '#A1A1AA', fontSize: 11 }} axisLine={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
+                <XAxis dataKey="label" tick={{ fill: '#64748B', fontSize: 11 }} />
+                <YAxis tick={{ fill: '#64748B', fontSize: 11 }} axisLine={false} />
                 <Tooltip
-                  contentStyle={{ backgroundColor: '#1E1E1E', border: '1px solid rgba(255,255,255,0.08)', borderRadius: 8 }}
+                  contentStyle={{ backgroundColor: '#fff', border: '1px solid #e2e8f0', borderRadius: 8 }}
                   formatter={(v) => [`$${Number(v).toLocaleString()}`, '']}
                 />
                 <Bar dataKey="value" fill="#A78BFA" radius={[6, 6, 0, 0]} />
@@ -316,9 +315,9 @@ export default function AdminDashboard() {
       </section>
 
       <section className="mb-10 grid grid-cols-1 gap-6 xl:grid-cols-5">
-        <div className="rounded-xl border border-white/[0.06] xl:col-span-3" style={{ backgroundColor: card }}>
-          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.06] px-5 py-4">
-            <h2 className="text-base font-semibold text-white">Recent Orders</h2>
+        <div className="rounded-xl border border-slate-200 xl:col-span-3" style={{ backgroundColor: card }}>
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-200 px-5 py-4">
+            <h2 className="text-base font-semibold text-slate-900">Recent Orders</h2>
             <Link to="/admin/orders" className="text-xs font-bold uppercase tracking-wider hover:underline" style={{ color: accent }}>
               View all orders
             </Link>
@@ -326,7 +325,7 @@ export default function AdminDashboard() {
           <div className="overflow-x-auto">
             <table className="w-full min-w-[640px] text-left text-sm">
               <thead>
-                <tr className="border-b border-white/[0.06] text-[11px] font-semibold uppercase tracking-wider" style={{ color: muted }}>
+                <tr className="border-b border-slate-200 text-[11px] font-semibold uppercase tracking-wider" style={{ color: muted }}>
                   <th className="px-5 py-3">Component</th>
                   <th className="px-5 py-3">Category</th>
                   <th className="px-5 py-3">Stock</th>
@@ -336,12 +335,12 @@ export default function AdminDashboard() {
               </thead>
               <tbody>
                 {tableRows.map((row) => (
-                  <tr key={row.id || row.sku} className="border-b border-white/[0.04] last:border-0">
+                  <tr key={row.id || row.sku} className="border-b border-slate-100 last:border-0">
                     <td className="px-5 py-4">
                       <div className="flex items-center gap-3">
-                        <div className="h-9 w-9 shrink-0 rounded-lg bg-white/[0.06]" />
+                        <div className="h-9 w-9 shrink-0 rounded-lg bg-slate-100" />
                         <div>
-                          <p className="font-medium text-white">{row.name}</p>
+                          <p className="font-medium text-slate-900">{row.name}</p>
                           <p className="text-xs" style={{ color: muted }}>
                             {row.email} {row.phone && row.phone !== '—' ? `· ${row.phone}` : ''}
                           </p>
@@ -351,7 +350,7 @@ export default function AdminDashboard() {
                     <td className="px-5 py-4" style={{ color: muted }}>
                       {row.category}
                     </td>
-                    <td className="px-5 py-4 font-mono text-white">{row.stock}</td>
+                    <td className="px-5 py-4 font-mono text-slate-900">{row.stock}</td>
                     <td className="px-5 py-4">
                       <span
                         className="inline-block rounded-md px-2.5 py-1 text-[10px] font-bold uppercase tracking-wide"
@@ -361,7 +360,7 @@ export default function AdminDashboard() {
                               ? 'rgba(211,47,47,0.18)'
                               : row.statusType === 'red'
                                 ? 'rgba(248,113,113,0.15)'
-                                : 'rgba(255,255,255,0.08)',
+                                : '#f1f5f9',
                           color:
                             row.statusType === 'teal' ? accent : row.statusType === 'red' ? '#F87171' : muted,
                         }}
@@ -376,7 +375,7 @@ export default function AdminDashboard() {
                 ))}
                 {!loading && tableRows.length === 0 ? (
                   <tr>
-                    <td className="px-5 py-4 text-white/50" colSpan={5}>
+                    <td className="px-5 py-4 text-slate-500" colSpan={5}>
                       No orders found.
                     </td>
                   </tr>
@@ -386,34 +385,34 @@ export default function AdminDashboard() {
           </div>
         </div>
 
-        <div className="rounded-xl border border-white/[0.06] xl:col-span-2" style={{ backgroundColor: card }}>
-          <div className="border-b border-white/[0.06] px-5 py-4">
-            <h2 className="text-base font-semibold text-white">Recent Clients</h2>
+        <div className="rounded-xl border border-slate-200 xl:col-span-2" style={{ backgroundColor: card }}>
+          <div className="border-b border-slate-200 px-5 py-4">
+            <h2 className="text-base font-semibold text-slate-900">Recent Clients</h2>
           </div>
-          <ul className="divide-y divide-white/[0.04] px-5 py-2">
+          <ul className="divide-y divide-slate-100 px-5 py-2">
             {clients.slice(0, 6).map((a, i) => (
               <li key={i} className="flex gap-3 py-4">
                 <span className="mt-1.5 h-2 w-2 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
                 <div className="min-w-0 flex-1">
-                  <p className="text-xs font-bold uppercase tracking-wide text-white">{a.displayName || a.email}</p>
+                  <p className="text-xs font-bold uppercase tracking-wide text-slate-900">{a.displayName || a.email}</p>
                   <p className="mt-1 text-[11px] uppercase tracking-wider" style={{ color: muted }}>
                     {a.email}
                   </p>
                 </div>
               </li>
             ))}
-            {!loading && clients.length === 0 ? <li className="py-4 text-xs text-white/50">No clients found.</li> : null}
+            {!loading && clients.length === 0 ? <li className="py-4 text-xs text-slate-500">No clients found.</li> : null}
           </ul>
         </div>
       </section>
 
       <section className="mb-12 grid grid-cols-1 gap-6 lg:grid-cols-3">
-        <div className="rounded-xl border border-white/[0.06] p-5" style={{ backgroundColor: card }}>
-          <h3 className="text-sm font-semibold text-white">Operations snapshot</h3>
+        <div className="rounded-xl border border-slate-200 p-5" style={{ backgroundColor: card }}>
+          <h3 className="text-sm font-semibold text-slate-900">Operations snapshot</h3>
           <ul className="mt-4 space-y-3 text-sm" style={{ color: muted }}>
             <li className="flex justify-between gap-2">
               <span>Orders today</span>
-              <span className="font-mono text-white">{snapshot?.ordersToday ?? '—'}</span>
+              <span className="font-mono text-slate-900">{snapshot?.ordersToday ?? '—'}</span>
             </li>
             <li className="flex justify-between gap-2">
               <span>Pending overdue</span>
@@ -421,22 +420,22 @@ export default function AdminDashboard() {
             </li>
             <li className="flex justify-between gap-2">
               <span>Registered clients</span>
-              <span className="font-mono text-white">{totalClients}</span>
+              <span className="font-mono text-slate-900">{totalClients}</span>
             </li>
           </ul>
         </div>
 
-        <div className="rounded-xl border border-white/[0.06] p-6 text-center" style={{ backgroundColor: card }}>
-          <h3 className="text-sm font-semibold text-white">Efficiency Score</h3>
+        <div className="rounded-xl border border-slate-200 p-6 text-center" style={{ backgroundColor: card }}>
+          <h3 className="text-sm font-semibold text-slate-900">Efficiency Score</h3>
           <IconEfficiency />
-          <p className="mt-2 text-4xl font-bold text-white">94.2</p>
+          <p className="mt-2 text-4xl font-bold text-slate-900">94.2</p>
           <p className="mt-3 text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: accent }}>
             Optimized logistical flow
           </p>
         </div>
 
-        <div className="rounded-xl border border-white/[0.06] p-6" style={{ backgroundColor: card }}>
-          <h3 className="text-sm font-semibold text-white">Need Maintenance?</h3>
+        <div className="rounded-xl border border-slate-200 p-6" style={{ backgroundColor: card }}>
+          <h3 className="text-sm font-semibold text-slate-900">Need Maintenance?</h3>
           <p className="mt-2 text-sm leading-relaxed" style={{ color: muted }}>
             Schedule a calibration visit or firmware audit for field-deployed units.
           </p>
@@ -446,16 +445,16 @@ export default function AdminDashboard() {
         </div>
       </section>
 
-      <footer className="border-t border-white/[0.06] pt-8">
+      <footer className="border-t border-slate-200 pt-8">
         <div className="flex flex-wrap justify-center gap-x-8 gap-y-2">
           {['Privacy Policy', 'Terms of Service', 'Shipping', 'Returns'].map((label) => (
-            <a key={label} href="#" className="text-[11px] font-semibold uppercase tracking-[0.2em] hover:text-white" style={{ color: muted }}>
+            <a key={label} href="#" className="text-[11px] font-semibold uppercase tracking-[0.2em] hover:opacity-80" style={{ color: muted }}>
               {label}
             </a>
           ))}
         </div>
         <p className="mt-6 text-center text-[10px] font-medium uppercase tracking-[0.15em]" style={{ color: muted }}>
-          © 2024 VisionSecur Digital Flagship. All rights reserved.
+          © {new Date().getFullYear()} {BRAND.copyrightEntity}. {BRAND.footerLine}
         </p>
       </footer>
     </div>

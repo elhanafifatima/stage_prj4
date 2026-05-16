@@ -73,7 +73,7 @@ export default function Support() {
       <main className="mx-auto max-w-7xl px-6 py-14 md:px-10 md:py-20">
         <header className="max-w-3xl">
           <h1 className="text-4xl font-bold tracking-tight md:text-5xl lg:text-6xl">
-            Connect with <span style={{ color: cyan }}>VisionSecur.</span>
+            Connect with <span style={{ color: cyan }}>SecurLed.</span>
           </h1>
           <p className="mt-6 max-w-2xl text-base leading-relaxed md:text-lg" style={{ color: muted }}>
             Whether you&apos;re calibrating high-end sensors or seeking support for professional cinematography, our
@@ -124,7 +124,7 @@ export default function Support() {
                       setEmail(e.target.value)
                       if (errors.email) setErrors((x) => ({ ...x, email: undefined }))
                     }}
-                    placeholder="vane@visionsecur.tech"
+                    placeholder="support@securled.ma"
                     className={inputCls}
                     style={{ backgroundColor: '#0d0d0f' }}
                   />
@@ -190,8 +190,8 @@ export default function Support() {
                 </div>
                 <div>
                   <h3 className="text-xs font-bold uppercase tracking-wider text-white">Technical Support</h3>
-                  <a href="mailto:support@visionsecur.tech" className="mt-2 block text-sm font-medium hover:underline" style={{ color: cyan }}>
-                    support@visionsecur.tech
+                  <a href="mailto:support@securled.ma" className="mt-2 block text-sm font-medium hover:underline" style={{ color: cyan }}>
+                    support@securled.ma
                   </a>
                   <p className="mt-2 text-xs" style={{ color: muted }}>
                     Response time: &lt; 4 hours
@@ -281,7 +281,7 @@ export default function Support() {
           ))}
         </nav>
         <p className="mt-6 text-center text-[9px] font-medium uppercase tracking-[0.12em] text-white/35">
-          © 2024 VisionSecur Digital Flagship. All rights reserved.
+          © 2024 SecurLed Engineering. Precision security standards applied.
         </p>
       </footer>
     </div>

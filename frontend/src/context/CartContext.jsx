@@ -4,7 +4,9 @@ import { useClientAccount } from './ClientAccountContext.jsx'
 
 const CartContext = createContext(null)
 
-const GUEST_KEY = 'visionsecur_cart_guest_key'
+const GUEST_KEY = 'securled_cart_guest_key'
+/** Legacy browser keys from older builds */
+const LEGACY_GUEST_KEYS = ['securled_cart_guest_key', 'visionsecur_cart_guest_key']
 
 function normalizeLines(rows) {
   if (!Array.isArray(rows)) return []
@@ -19,8 +21,19 @@ function getGuestKey() {
   try {
     let k = localStorage.getItem(GUEST_KEY)
     if (!k) {
-      k = crypto.randomUUID()
-      localStorage.setItem(GUEST_KEY, k)
+      for (const legacyKey of LEGACY_GUEST_KEYS) {
+        const legacy = localStorage.getItem(legacyKey)
+        if (legacy) {
+          k = legacy
+          localStorage.setItem(GUEST_KEY, legacy)
+          localStorage.removeItem(legacyKey)
+          break
+        }
+      }
+      if (!k) {
+        k = crypto.randomUUID()
+        localStorage.setItem(GUEST_KEY, k)
+      }
     }
     return k
   } catch {
@@ -36,8 +49,11 @@ export function CartProvider({ children }) {
   const { profile } = useClientAccount()
   const [lines, setLines] = useState([])
   const hydrated = useRef(false)
+  const persistGeneration = useRef(0)
   const linesRef = useRef(lines)
+  const profileRef = useRef(profile)
   linesRef.current = lines
+  profileRef.current = profile
 
   useEffect(() => {
     hydrated.current = false
@@ -80,9 +96,13 @@ export function CartProvider({ children }) {
     if (!hydrated.current) {
       return
     }
+    const gen = ++persistGeneration.current
     const guestKey = getGuestKey()
     const clientId = profile?.id
     const t = setTimeout(() => {
+      if (gen !== persistGeneration.current) {
+        return
+      }
       if (clientId) {
         apiPutCart({
           client_id: clientId,
@@ -132,8 +152,20 @@ export function CartProvider({ children }) {
     setLines((prev) => prev.filter((l) => l.id !== id))
   }, [])
 
-  const clearCart = useCallback(() => {
+  const clearCart = useCallback(async () => {
+    persistGeneration.current += 1
     setLines([])
+    const guestKey = getGuestKey()
+    const clientId = profileRef.current?.id
+    try {
+      if (clientId) {
+        await apiPutCart({ client_id: clientId, lines: [] })
+      } else {
+        await apiPutCart({ guest_key: guestKey, lines: [] })
+      }
+    } catch {
+      // UI cleared; cart reloads from server on next visit if sync failed
+    }
   }, [])
 
   const count = useMemo(() => lines.reduce((a, l) => a + l.quantity, 0), [lines])

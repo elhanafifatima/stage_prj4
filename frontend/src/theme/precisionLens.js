@@ -1,24 +1,55 @@
-/** Shop — PRECISION LENS (mock reference) */
-export const PL = {
-  red: '#DC2626',
-  redHover: '#EF4444',
-  redMuted: 'rgba(220, 38, 38, 0.2)',
-  black: '#000000',
-  card: '#121212',
-  card2: '#1A1A1A',
-  border: 'rgba(255,255,255,0.08)',
-  muted: '#9CA3AF',
-  white: '#FFFFFF',
-}
-
-/** Admin — VISIONSECUR (Obsidian command center) */
-export const VS = {
-  red: '#D32F2F',
-  redHover: '#E53935',
-  coralFrom: '#FF6B6B',
-  coralTo: '#FF8E8E',
-  bg: '#000000',
-  surface: '#121212',
-  card: '#1E1E1E',
-  muted: '#A1A1AA',
-}
+/**
+ * SecurLed — storefront, customer hub, and admin console (shared tokens).
+ */
+
+/** Storefront + account pages */
+export const PL = {
+  navy: '#1A2B56',
+  navyDeep: '#0A192F',
+  red: '#C8102E',
+  redHover: '#A50E26',
+  redMuted: 'rgba(200, 16, 46, 0.12)',
+  cream: '#ffffff',
+  peach: '#FDF2F0',
+  peachSidebar: '#FDF2F2',
+  white: '#FFFFFF',
+  muted: '#5C6370',
+  mutedLight: '#94A3B8',
+  border: '#E2E6EC',
+  card: '#FFFFFF',
+  /** @deprecated dark card — use PL.card on light UI */
+  cardDark: '#121212',
+  black: '#0A192F',
+}
+
+/** Admin console theme */
+export const ADMIN = {
+  navy: '#1A2B49',
+  red: '#B20000',
+  redHover: '#990000',
+  pageBg: '#ffffff',
+  sidebarBg: '#E4E9F0',
+  topBar: '#FFFFFF',
+  card: '#FFFFFF',
+  muted: '#64748B',
+  border: '#D1D9E6',
+  activeNavBg: '#EFF6FF',
+  activeNavBar: '#2563EB',
+  blueMetric: '#1D4ED8',
+  coralFrom: '#B20000',
+  coralTo: '#C8102E',
+}
+
+/** @deprecated Use ADMIN */
+export const VS = ADMIN
+
+export const BRAND = {
+  storeName: 'SecurLed',
+  storeLockup: 'SecurLed Engineering',
+  adminName: 'SecurLed',
+  adminTagline: 'SYSTEM CONTROLLER V1.0',
+  clientHubName: 'SECURED',
+  footerLine: 'Precision Security Standards Applied.',
+  copyrightEntity: 'SecurLed Engineering',
+}
+

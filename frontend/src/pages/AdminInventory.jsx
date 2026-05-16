@@ -4,9 +4,9 @@ import { fetchProducts } from '../api/products.js'
 import { apiDeleteProduct } from '../api/adminApi.js'
 import { useToast } from '../context/ToastContext.jsx'
 
-import { VS } from '../theme/precisionLens.js'
+import { ADMIN } from '../theme/precisionLens.js'
 
-const accent = VS.red
+const accent = ADMIN.red
 const red = '#FF4D4D'
 const bg = '#000000'
 const card = '#1E1E1E'
@@ -104,9 +104,9 @@ export default function AdminInventory() {
       setLoading(true)
       setError(null)
       try {
-        const data = await fetchProducts()
+        const res = await fetchProducts({ paginate: false, limit: 120 })
         if (!c) {
-          setProducts(Array.isArray(data) ? data : [])
+          setProducts(Array.isArray(res?.data) ? res.data : [])
         }
       } catch (e) {
         if (!c) {

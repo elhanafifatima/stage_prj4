@@ -1,21 +1,25 @@
 import { Link, useLocation } from 'react-router-dom'
 
-import { PL } from '../theme/precisionLens.js'
-
-const accent = PL.red
-const bg = '#0d1117'
-const muted = '#8B949E'
+import { BRAND, PL } from '../theme/precisionLens.js'
 
 function itemCls(active) {
-  return `flex items-center gap-3 rounded-r-lg border-l-[3px] px-4 py-3 text-sm font-medium transition ${
-    active ? 'text-white' : 'border-transparent text-[#8B949E] hover:bg-white/[0.04] hover:text-white'
+  return `flex items-center gap-3 rounded-lg px-4 py-3 text-sm font-medium transition ${
+    active ? '' : 'text-slate-600 hover:bg-white/80'
   }`
 }
 
 function itemStyle(active) {
   return active
-    ? { borderLeftColor: accent, backgroundColor: 'rgba(220, 38, 38, 0.1)' }
-    : { borderLeftColor: 'transparent' }
+    ? { backgroundColor: PL.white, color: PL.red, boxShadow: '0 1px 2px rgba(15,23,42,0.06)' }
+    : { color: PL.muted }
+}
+
+function IconDashboard() {
+  return (
+    <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+      <path strokeLinecap="round" strokeLinejoin="round" d="M4 5a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1V5Zm10 0a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1V5ZM4 16a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v3a1 1 0 0 1-1 1H5a1 1 0 0 1-1-1v-3Zm10-3a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-4a1 1 0 0 1-1-1v-6Z" />
+    </svg>
+  )
 }
 
 function IconProfile() {
@@ -42,6 +46,18 @@ function IconActivity() {
   )
 }
 
+function IconWrench() {
+  return (
+    <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+      <path
+        strokeLinecap="round"
+        strokeLinejoin="round"
+        d="M11.42 15.17 17.25 21A2.652 2.652 0 0 0 21 17.25l-5.877-5.877M11.42 15.17l2.496-3.03c.317-.384.74-.626 1.208-.766M11.42 15.17l-4.655-5.653a2.548 2.548 0 0 1-.722-1.657V5.634a2.548 2.548 0 0 1 1.059-2.06l1.737-1.23a2.548 2.548 0 0 1 2.884 0l1.737 1.23a2.548 2.548 0 0 1 1.059 2.06v4.146c0 .62-.26 1.215-.722 1.657l-4.655 5.653"
+      />
+    </svg>
+  )
+}
+
 function IconSettings() {
   return (
     <svg className="h-5 w-5 shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -62,23 +78,26 @@ export default function ClientHubSidebar({ tierLabel }) {
   const orders = pathname.startsWith('/account/orders')
   const activity = pathname.startsWith('/account/activity')
   const settings = pathname.startsWith('/account/settings')
+  const services = pathname.startsWith('/account/services')
 
   return (
     <aside
-      className="flex w-64 shrink-0 flex-col border-r border-white/[0.06] px-3 py-8"
-      style={{ backgroundColor: bg }}
+      className="flex w-64 shrink-0 flex-col border-r px-3 py-8"
+      style={{ backgroundColor: PL.peachSidebar, borderColor: PL.border }}
     >
       <div className="px-3 pb-8">
-        <p className="text-lg font-semibold tracking-tight text-white">Creator Hub</p>
-        <p className="mt-0.5 text-xs uppercase tracking-wider" style={{ color: muted }}>
+        <p className="text-xl font-bold uppercase tracking-tight" style={{ color: PL.red }}>
+          {BRAND.clientHubName}
+        </p>
+        <p className="mt-1 text-xs uppercase tracking-wider" style={{ color: PL.muted }}>
           {tierLabel}
         </p>
       </div>
 
       <nav className="flex flex-col gap-1">
         <Link to="/account" className={itemCls(dash)} style={itemStyle(dash)}>
-          <IconProfile />
-          Overview
+          <IconDashboard />
+          Dashboard
         </Link>
         <Link to="/account/profile" className={itemCls(profile)} style={itemStyle(profile)}>
           <IconProfile />
@@ -87,6 +106,10 @@ export default function ClientHubSidebar({ tierLabel }) {
         <Link to="/account/orders" className={itemCls(orders)} style={itemStyle(orders)}>
           <IconOrders />
           Orders
+        </Link>
+        <Link to="/account/services" className={itemCls(services)} style={itemStyle(services)}>
+          <IconWrench />
+          Services
         </Link>
         <Link to="/account/activity" className={itemCls(activity)} style={itemStyle(activity)}>
           <IconActivity />
@@ -103,7 +126,8 @@ export default function ClientHubSidebar({ tierLabel }) {
       <div className="px-2">
         <Link
           to="/catalog"
-          className="flex w-full items-center justify-center rounded-lg border border-white/10 py-3 text-sm font-medium text-white/80 transition hover:border-white/20 hover:bg-white/[0.04] hover:text-white"
+          className="flex w-full items-center justify-center rounded-lg border-2 py-3 text-sm font-semibold transition hover:bg-white/60"
+          style={{ borderColor: PL.red, color: PL.red, backgroundColor: 'transparent' }}
         >
           Back to store
         </Link>

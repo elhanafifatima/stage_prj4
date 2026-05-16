@@ -1,8 +1,7 @@
 import { Navigate, Outlet } from 'react-router-dom'
 import { useClientAccount } from '../context/ClientAccountContext.jsx'
 import ClientHubSidebar from '../components/ClientHubSidebar.jsx'
-
-const bg = '#0d1117'
+import { PL } from '../theme/precisionLens.js'
 
 export default function ClientHubLayout() {
   const { isLoggedIn, profile } = useClientAccount()
@@ -12,7 +11,7 @@ export default function ClientHubLayout() {
   }
 
   return (
-    <div className="flex min-h-full font-[Inter,system-ui,sans-serif]" style={{ backgroundColor: bg }}>
+    <div className="flex min-h-full font-[Inter,system-ui,sans-serif]" style={{ backgroundColor: PL.white, color: PL.navy }}>
       <ClientHubSidebar tierLabel={`${profile?.tier ?? 'Professional'} tier`} />
       <div className="min-w-0 flex-1 overflow-auto">
         <Outlet />

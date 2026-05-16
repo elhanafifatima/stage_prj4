@@ -1,25 +1,25 @@
 import { getAdminToken } from '../lib/authTokens.js'
+import {
+  pickPrimaryImageFromRow,
+  rowHasValidProductImage,
+  toSiteRelativeImageSrc,
+} from '../lib/productImagePath.js'
 
-function resolveApiBase() {
-  const envBase = import.meta.env.VITE_API_URL
-  if (envBase && String(envBase).trim() !== '') {
-    return String(envBase).trim()
+import { resolveLaravelApiBase } from '../lib/apiBase.js'
+
+const base = resolveLaravelApiBase()
+const directBackendBase = import.meta.env.VITE_API_URL_FALLBACK || 'http://127.0.0.1:8000'
+
+/** Try Laravel absolute URL first; Vite `/api` proxy last (it often returns 502 if upstream is unreachable). */
+function buildBackendCandidates() {
+  const list = [base, directBackendBase, 'http://127.0.0.1:8000', 'http://localhost:8000']
+  if (typeof window !== 'undefined') {
+    list.push('')
   }
-  // Force direct Laravel API base in dev to avoid Vite HTML fallback on /api/*
-  // when proxy is misconfigured or bypassed.
-  return 'http://127.0.0.1:8000'
+  return Array.from(new Set(list.filter((x) => typeof x === 'string')))
 }
 
-const base = resolveApiBase()
-const directBackendBase = import.meta.env.VITE_API_URL_FALLBACK || 'http://127.0.0.1:8000'
-const backendCandidates = Array.from(
-  new Set([
-    '',
-    base,
-    directBackendBase,
-    'http://localhost:8000',
-  ]),
-).filter((x) => typeof x === 'string')
+const backendCandidates = buildBackendCandidates()
 
 async function safeParseJsonResponse(res, contextLabel) {
   const raw = await res.text()
@@ -33,11 +33,14 @@ async function safeParseJsonResponse(res, contextLabel) {
 
 function normalizeImagePath(value) {
   if (typeof value !== 'string') return ''
-  const trimmed = value.trim()
+  const trimmed = value.trim().replace(/\\/g, '/')
   if (!trimmed) return ''
+  const rel = toSiteRelativeImageSrc(trimmed)
+  if (rel.startsWith('/')) return rel.replace(/\/{2,}/g, '/')
+  if (rel.startsWith('http://') || rel.startsWith('https://')) return rel
   if (trimmed.startsWith('http://') || trimmed.startsWith('https://')) return trimmed
-  if (trimmed.startsWith('/')) return trimmed
-  return `/${trimmed}`
+  if (trimmed.startsWith('/')) return trimmed.replace(/\/{2,}/g, '/')
+  return `/${trimmed}`.replace(/\/{2,}/g, '/')
 }
 
 function normalizeImagesArray(value) {
@@ -55,10 +58,13 @@ function normalizeImagesArray(value) {
 }
 
 function normalizeProductRow(row) {
+  const primary = (pickPrimaryImageFromRow(row) || '').trim()
+  if (!primary || !rowHasValidProductImage(row)) {
+    return null
+  }
   const images = normalizeImagesArray(row?.images)
-  const image = normalizeImagePath(row?.image)
-  const imageUrl = normalizeImagePath(row?.image_url)
-  const primary = image || imageUrl || images[0] || '/images/default-product.jpg'
+    .map((u) => toSiteRelativeImageSrc(u) || u)
+    .filter((u) => typeof u === 'string' && u.startsWith('/images/products/'))
   const normalizedImages = images.length ? images : [primary]
   if (!normalizedImages.includes(primary)) normalizedImages.unshift(primary)
   return {
@@ -67,6 +73,11 @@ function normalizeProductRow(row) {
     image_url: primary,
     images: normalizedImages,
   }
+}
+
+function filterValidProductRows(rows) {
+  if (!Array.isArray(rows)) return []
+  return rows.map((row) => normalizeProductRow(row)).filter(Boolean)
 }
 
 function toCleanQueryString(params = {}) {
@@ -103,10 +114,17 @@ async function fetchWithHtmlFallback(url, contextLabel) {
         },
       })
       const contentType = String(res.headers.get('content-type') || '').toLowerCase()
-      if (contentType.includes('text/html')) {
-        // Vite/dev HTML, continue trying next candidate.
+      const isHtml = contentType.includes('text/html')
+      const gateway = [502, 503, 504].includes(res.status)
+      const proxyPath = candidate === ''
+      if (isHtml) {
         attempts.push(`${candidateUrl} -> html:${res.status}`)
         lastError = new Error(`${contextLabel} returned HTML from ${candidateUrl}`)
+        continue
+      }
+      if (!res.ok && (gateway || (proxyPath && res.status >= 500))) {
+        attempts.push(`${candidateUrl} -> ${res.status} (retry next base)`)
+        lastError = new Error(`${contextLabel} HTTP ${res.status} from ${candidateUrl}`)
         continue
       }
       attempts.push(`${candidateUrl} -> ${res.status}`)
@@ -125,6 +143,33 @@ async function fetchWithHtmlFallback(url, contextLabel) {
   throw new Error(`${contextLabel} failed.${detail}`)
 }
 
+export async function fetchProductsByCategory(catalogCategory, params = {}) {
+  const cat = encodeURIComponent(String(catalogCategory || '').trim())
+  if (!cat) {
+    throw new Error('fetchProductsByCategory: category is required')
+  }
+  const q = toCleanQueryString(params)
+  const url = `${base}/api/products/category/${cat}${q ? `?${q}` : ''}`
+  const { res, source } = await fetchWithHtmlFallback(url, 'Products by category API')
+  if (!res.ok) {
+    throw new Error(`Failed to load products for category (HTTP ${res.status})`)
+  }
+  const data = await safeParseJsonResponse(res, 'Products by category API')
+  if (Array.isArray(data)) {
+    const normalized = filterValidProductRows(data)
+    return {
+      data: normalized,
+      meta: { catalog_category: cat, page: 1, limit: normalized.length || 1, total: normalized.length, last_page: 1 },
+    }
+  }
+  console.info('[productsApi] category from', source)
+  const normalizedRows = filterValidProductRows(data?.data)
+  return {
+    data: normalizedRows,
+    meta: data?.meta || { page: 1, limit: 24, total: 0, last_page: 1 },
+  }
+}
+
 export async function fetchProducts(params = {}) {
   const q = toCleanQueryString(params)
   const url = `${base}/api/products${q ? `?${q}` : ''}`
@@ -141,17 +186,18 @@ export async function fetchProducts(params = {}) {
   }
   const data = await safeParseJsonResponse(res, 'Products API')
   if (Array.isArray(data)) {
-    const normalized = data.map((row) => normalizeProductRow(row))
+    const normalized = filterValidProductRows(data)
     return {
       data: normalized,
       meta: { page: 1, limit: normalized.length || 1, total: normalized.length, last_page: 1 },
     }
   }
   console.info('[productsApi] loaded from', source)
-  const normalizedRows = Array.isArray(data?.data) ? data.data.map((row) => normalizeProductRow(row)) : []
+  const normalizedRows = filterValidProductRows(data?.data)
+  const meta = data?.meta || { page: 1, limit: 12, total: 0, last_page: 1 }
   return {
     data: normalizedRows,
-    meta: data?.meta || { page: 1, limit: 12, total: 0, last_page: 1 },
+    meta: { ...meta, total: normalizedRows.length, last_page: Math.max(1, Math.ceil(normalizedRows.length / (meta.limit || 12))) },
   }
 }
 
@@ -196,7 +242,11 @@ export async function fetchProduct(id) {
     throw new Error('Failed to load product')
   }
   const row = await safeParseJsonResponse(res, 'Product details API')
-  return normalizeProductRow(row)
+  const normalized = normalizeProductRow(row)
+  if (!normalized) {
+    throw new Error('Product has no valid image')
+  }
+  return normalized
 }
 
 export async function patchStock(id, stockQuantity) {

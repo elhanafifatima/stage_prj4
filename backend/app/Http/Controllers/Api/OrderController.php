@@ -5,11 +5,13 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Controller;
 use App\Models\Client;
 use App\Models\Product;
+use App\Models\ShopCart;
 use App\Models\ShopOrder;
 use App\Models\User;
 use App\Rules\HumanText;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\View;
 use Illuminate\Validation\Rule;
@@ -30,7 +32,7 @@ class OrderController extends Controller
         $overdue = 0;
         $monthlyRevenue = 0.0;
         $pendingStatuses = ['processing', 'pending'];
-        $overdueDays = (int) config('visionsecur.pending_overdue_days', 3);
+        $overdueDays = (int) config('securled.pending_overdue_days', 3);
         $overdueCutoff = $now->copy()->subDays($overdueDays);
 
         foreach ($orders as $order) {
@@ -59,7 +61,7 @@ class OrderController extends Controller
             ? round((($ordersToday - $ordersYesterday) / $ordersYesterday) * 100, 1)
             : ($ordersToday > 0 ? 100.0 : 0.0);
 
-        $goal = (float) config('visionsecur.monthly_revenue_goal', 330_000);
+        $goal = (float) config('securled.monthly_revenue_goal', 330_000);
         $revenueProgressPct = $goal > 0 ? min(100, round(($monthlyRevenue / $goal) * 100)) : 0;
 
         $productsTotal = Product::query()->count();
@@ -307,6 +309,13 @@ class OrderController extends Controller
             abort(500, 'Could not save order. Please try again.');
         }
 
+        $cid = (string) $client->getKey();
+        try {
+            ShopCart::query()->where('client_id', $cid)->delete();
+        } catch (\Throwable $e) {
+            Log::warning('Cart clear after order failed', ['client_id' => $cid, 'error' => $e->getMessage()]);
+        }
+
         return response()->json($this->transform($order->fresh(), $client), 201);
     }
 
@@ -477,7 +486,7 @@ class OrderController extends Controller
             $name = $legacyUserId !== '' ? 'Client '.$legacyUserId : 'Guest';
         }
         if ($email === '') {
-            $email = 'guest@visionsecur.local';
+            $email = 'guest@securled.local';
         }
 
         return [
@@ -489,7 +498,7 @@ class OrderController extends Controller
         ];
     }
 
-    private function loadUsersForOrders(\Illuminate\Support\Collection $orders): array
+    private function loadUsersForOrders(Collection $orders): array
     {
         $rawIds = $orders
             ->map(fn (ShopOrder $o) => (string) ($o->user_id ?? $o->client_id ?? ''))
@@ -511,6 +520,7 @@ class OrderController extends Controller
                 if (preg_match('/(\d+)$/', $id, $m) !== 1) {
                     return null;
                 }
+
                 return (float) ((int) $m[1]);
             })
             ->filter(fn ($v) => $v !== null)
@@ -548,6 +558,7 @@ class OrderController extends Controller
         }
 
         $fallback = Client::find($clientId);
+
         return $fallback instanceof Client ? $fallback : null;
     }
 
@@ -629,6 +640,7 @@ class OrderController extends Controller
 
         return array_values(array_map(function ($line) {
             $item = is_array($line) ? $line : [];
+
             return [
                 'id' => (string) ($item['id'] ?? $item['product_id'] ?? ''),
                 'name' => (string) ($item['name'] ?? $item['product_name'] ?? $item['title'] ?? 'Item'),

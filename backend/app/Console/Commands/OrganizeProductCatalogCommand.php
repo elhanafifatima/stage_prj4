@@ -9,6 +9,7 @@ class OrganizeProductCatalogCommand extends Command
 {
     protected $signature = 'products:organize-catalog
                             {--dry-run : Analyze only without writing}
+                            {--allow-delete-duplicates : Permanently DELETE extra rows that share SKU or name (off by default)}
                             {--report= : Report base name (without extension)}';
 
     protected $description = 'Deduplicate, normalize categories/images, and emit professional catalog reports.';
@@ -22,7 +23,11 @@ class OrganizeProductCatalogCommand extends Command
         }
 
         $this->info($dryRun ? 'Running in dry-run mode.' : 'Running in write mode.');
-        $result = $organizer->run($dryRun);
+        $allowDelete = (bool) $this->option('allow-delete-duplicates');
+        if (! $allowDelete) {
+            $this->warn('Duplicate product rows will NOT be deleted (pass --allow-delete-duplicates to enable).');
+        }
+        $result = $organizer->run($dryRun, $allowDelete);
 
         $dir = storage_path('app/reports');
         if (! is_dir($dir) && ! mkdir($dir, 0777, true) && ! is_dir($dir)) {
@@ -71,4 +76,3 @@ class OrganizeProductCatalogCommand extends Command
         fclose($h);
     }
 }
-

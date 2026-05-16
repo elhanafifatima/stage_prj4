@@ -23,6 +23,7 @@ import AccountProfile from './pages/AccountProfile.jsx'
 import AccountOrders from './pages/AccountOrders.jsx'
 import AccountActivity from './pages/AccountActivity.jsx'
 import AccountSettings from './pages/AccountSettings.jsx'
+import AccountServiceRequests from './pages/AccountServiceRequests.jsx'
 import AdminInventory from './pages/AdminInventory.jsx'
 import AdminLogin from './pages/AdminLogin.jsx'
 import AdminProductEdit from './pages/AdminProductEdit.jsx'
@@ -75,6 +76,7 @@ export const router = createBrowserRouter([
           { path: 'orders', element: <AccountOrders /> },
           { path: 'activity', element: <AccountActivity /> },
           { path: 'settings', element: <AccountSettings /> },
+          { path: 'services', element: <AccountServiceRequests /> },
         ],
       },
     ],

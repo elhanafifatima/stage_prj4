@@ -4,68 +4,92 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AdminUser;
+use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
+use Tymon\JWTAuth\Exceptions\JWTException;
 use Tymon\JWTAuth\Facades\JWTAuth;
 
 class AdminAuthController extends Controller
 {
-    public function login(Request $request)
+    public function login(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'email' => ['required', 'email'],
             'password' => ['required', 'string'],
         ]);
 
-        $email = strtolower($validated['email']);
-        $allowed = array_map('strtolower', config('optic.admin_emails', []));
+        $email = strtolower(trim($validated['email']));
+        $allowed = array_map('strtolower', array_map('trim', config('optic.admin_emails', [])));
 
         if ($allowed === [] || ! in_array($email, $allowed, true)) {
-            abort(403, 'This email is not authorized for admin access');
+            return response()->json([
+                'message' => 'This email is not authorized for admin access. Use an address listed in ADMIN_EMAILS (default: admin@gmail.com).',
+                'error' => 'admin_email_not_allowed',
+            ], 403);
         }
 
-        $admin = AdminUser::query()
-            ->where('email', $email)
-            ->whereIn('role', ['admin', 'super_admin'])
-            ->first();
+        $admin = $this->findAdminByEmail($email);
+
         if (! $admin) {
-            $defaultEmail = strtolower((string) config('optic.default_admin_email', ''));
+            $defaultEmail = strtolower(trim((string) config('optic.default_admin_email', '')));
             $defaultPassword = (string) config('optic.default_admin_password', '');
-            if ($defaultEmail !== '' && $defaultPassword !== '' && $email === $defaultEmail) {
-                $admin = AdminUser::create([
+            if ($defaultEmail !== '' && $defaultPassword !== '' && $email === $defaultEmail && $validated['password'] === $defaultPassword) {
+                $admin = AdminUser::query()->create([
                     'email' => $defaultEmail,
-                    'password' => Hash::make($defaultPassword),
-                    'name' => 'VisionSecur Admin',
+                    'password' => $defaultPassword,
+                    'name' => 'SecurLed Admin',
                     'role' => 'admin',
                     'refresh_token' => null,
                     'refresh_token_expires_at' => null,
                 ]);
+                Log::info('admin.bootstrap.created', ['email' => $defaultEmail]);
             }
         }
 
-        if (! $admin || ! Hash::check($validated['password'], $admin->password)) {
-            abort(401, 'Invalid credentials');
+        if (! $admin) {
+            return response()->json([
+                'message' => 'No administrator account exists for this email. Run: php artisan admin:ensure',
+                'error' => 'admin_not_found',
+            ], 403);
         }
 
-        $tokens = $this->issueTokens($admin);
+        if (! Hash::check($validated['password'], (string) $admin->password)) {
+            return response()->json([
+                'message' => 'Incorrect password for this administrator account.',
+                'error' => 'invalid_password',
+            ], 401);
+        }
 
-        return array_merge($tokens, [
+        try {
+            $tokens = $this->issueTokens($admin);
+        } catch (JWTException $e) {
+            Log::error('admin.login.jwt_failed', ['error' => $e->getMessage()]);
+
+            return response()->json([
+                'message' => 'Could not issue admin session. Run: php artisan jwt:secret && php artisan config:clear',
+                'error' => 'jwt_failed',
+            ], 500);
+        }
+
+        return response()->json(array_merge($tokens, [
             'admin' => $this->formatAdmin($admin),
-        ]);
+        ]));
     }
 
-    public function me(Request $request)
+    public function me(Request $request): JsonResponse
     {
         $admin = $request->user('admin_api');
         if (! $admin instanceof AdminUser) {
-            abort(401);
+            return response()->json(['message' => 'Unauthenticated'], 401);
         }
 
-        return $this->formatAdmin($admin);
+        return response()->json($this->formatAdmin($admin));
     }
 
-    public function logout(Request $request)
+    public function logout(Request $request): JsonResponse
     {
         /** @var AdminUser|null $admin */
         $admin = $request->user('admin_api');
@@ -87,7 +111,7 @@ class AdminAuthController extends Controller
         return response()->json(['message' => 'Signed out']);
     }
 
-    public function refresh(Request $request)
+    public function refresh(Request $request): JsonResponse
     {
         $validated = $request->validate([
             'adminId' => ['required', 'string'],
@@ -97,23 +121,36 @@ class AdminAuthController extends Controller
         /** @var AdminUser|null $admin */
         $admin = AdminUser::find($validated['adminId']);
         if (! $admin) {
-            abort(401, 'Invalid refresh token');
+            return response()->json(['message' => 'Invalid refresh token'], 401);
         }
 
         if (
             ! $admin->refresh_token
             || ! $admin->refresh_token_expires_at
             || now()->greaterThan($admin->refresh_token_expires_at)
-            || ! Hash::check($validated['refreshToken'], $admin->refresh_token)
+            || ! Hash::check($validated['refreshToken'], (string) $admin->refresh_token)
         ) {
-            abort(401, 'Refresh token expired or invalid');
+            return response()->json(['message' => 'Refresh token expired or invalid'], 401);
         }
 
-        $tokens = $this->issueTokens($admin);
+        try {
+            $tokens = $this->issueTokens($admin);
+        } catch (JWTException $e) {
+            Log::error('admin.refresh.jwt_failed', ['error' => $e->getMessage()]);
+            return response()->json(['message' => 'Could not refresh admin session.'], 500);
+        }
 
         return response()->json(array_merge($tokens, [
             'admin' => $this->formatAdmin($admin),
         ]));
+    }
+
+    private function findAdminByEmail(string $email): ?AdminUser
+    {
+        return AdminUser::query()
+            ->whereIn('role', ['admin', 'super_admin'])
+            ->get()
+            ->first(fn (AdminUser $row) => strtolower(trim((string) $row->email)) === $email);
     }
 
     private function formatAdmin(AdminUser $admin): array

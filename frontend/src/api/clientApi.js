@@ -7,19 +7,9 @@ import {
   setClientRefreshToken,
   setClientToken,
 } from '../lib/authTokens.js'
+import { resolveLaravelApiBase } from '../lib/apiBase.js'
 
-function resolveApiBase() {
-  const envBase = import.meta.env.VITE_API_URL
-  if (envBase && String(envBase).trim() !== '') {
-    return String(envBase).trim()
-  }
-  if (typeof window !== 'undefined' && window.location?.port === '5173') {
-    return ''
-  }
-  return 'http://127.0.0.1:8000'
-}
-
-const base = resolveApiBase()
+const base = resolveLaravelApiBase()
 
 const clientHttp = axios.create({
   baseURL: base,
@@ -30,6 +20,9 @@ let refreshPromise = null
 
 function parseAxiosError(error) {
   const data = error?.response?.data
+  if (typeof data === 'string' && data.trim() !== '') {
+    return data.trim()
+  }
   if (data?.errors && typeof data.errors === 'object') {
     const first = Object.values(data.errors)[0]
     if (Array.isArray(first) && first[0]) {
@@ -207,6 +200,16 @@ export async function apiCreateServiceRequest(body) {
   try {
     const res = await clientHttp.post('/api/service-requests', body)
     return res.data
+  } catch (error) {
+    throw new Error(parseAxiosError(error))
+  }
+}
+
+export async function apiGetClientServiceRequests(clientId) {
+  try {
+    const res = await clientHttp.get(`/api/clients/${encodeURIComponent(clientId)}/service-requests`)
+    const raw = res.data?.data
+    return Array.isArray(raw) ? raw : []
   } catch (error) {
     throw new Error(parseAxiosError(error))
   }

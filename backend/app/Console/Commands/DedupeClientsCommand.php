@@ -11,19 +11,18 @@ class DedupeClientsCommand extends Command
 {
     protected $signature = 'clients:dedupe {--dry-run : Preview without writing}';
 
-    protected $description = 'Remove duplicate clients by email/phone/username and re-link orders/carts to canonical records.';
+    protected $description = 'Remove duplicate clients by email/phone/username and re-link orders/carts to the newest canonical record.';
 
     public function handle(): int
     {
         $dry = (bool) $this->option('dry-run');
         $clients = User::query()->where(function ($q) {
             $q->where('role', 'client')->orWhereNull('role');
-        })->orderBy('created_at')->get();
+        })->orderByDesc('created_at')->get();
 
         $seenEmail = [];
         $seenPhone = [];
         $seenUsername = [];
-        $canonicalById = [];
         $drop = [];
 
         foreach ($clients as $client) {
@@ -31,27 +30,29 @@ class DedupeClientsCommand extends Command
             $email = strtolower(trim((string) ($client->email ?? '')));
             $phone = trim((string) ($client->phone ?? ''));
             $username = strtolower(trim((string) ($client->username ?? '')));
+            $digits = self::digitsOnlyPhone($phone);
+            $phoneKey = (strlen($digits) >= 8) ? $digits : ($phone !== '' ? $phone : '');
 
             $canonical = null;
             if ($email !== '' && isset($seenEmail[$email])) {
                 $canonical = $seenEmail[$email];
-            } elseif ($phone !== '' && isset($seenPhone[$phone])) {
-                $canonical = $seenPhone[$phone];
+            } elseif ($phoneKey !== '' && isset($seenPhone[$phoneKey])) {
+                $canonical = $seenPhone[$phoneKey];
             } elseif ($username !== '' && isset($seenUsername[$username])) {
                 $canonical = $seenUsername[$username];
             }
 
             if ($canonical !== null) {
                 $drop[$id] = $canonical;
+
                 continue;
             }
 
-            $canonicalById[$id] = $id;
             if ($email !== '') {
                 $seenEmail[$email] = $id;
             }
-            if ($phone !== '') {
-                $seenPhone[$phone] = $id;
+            if ($phoneKey !== '') {
+                $seenPhone[$phoneKey] = $id;
             }
             if ($username !== '') {
                 $seenUsername[$username] = $id;
@@ -87,5 +88,14 @@ class DedupeClientsCommand extends Command
         $this->info(($dry ? 'Would relink/delete: ' : 'Relinked/deleted: ').$relinked);
 
         return self::SUCCESS;
+    }
+
+    private static function digitsOnlyPhone(?string $phone): string
+    {
+        if ($phone === null || $phone === '') {
+            return '';
+        }
+
+        return preg_replace('/\D+/', '', $phone) ?? '';
     }
 }

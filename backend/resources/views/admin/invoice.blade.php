@@ -3,25 +3,25 @@
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
-    <title>Invoice {{ $order['displayOrderId'] ?? '' }} — VisionSecur</title>
+    <title>Invoice {{ $order['displayOrderId'] ?? '' }} — SecurLed</title>
     <style>
         * { box-sizing: border-box; }
-        body { font-family: ui-sans-serif, system-ui, sans-serif; background: #0a0a0a; color: #fafafa; margin: 0; padding: 2rem; }
-        .card { max-width: 640px; margin: 0 auto; background: #121212; border: 1px solid rgba(255,255,255,0.08); border-radius: 12px; padding: 2rem; }
-        h1 { font-size: 1.25rem; margin: 0 0 0.25rem; }
-        .muted { color: #a1a1aa; font-size: 0.875rem; }
+        body { font-family: ui-sans-serif, system-ui, sans-serif; background: #f5f5f5; color: #111827; margin: 0; padding: 2rem; }
+        .card { max-width: 640px; margin: 0 auto; background: #ffffff; border: 1px solid #e5e7eb; border-radius: 12px; padding: 2rem; }
+        h1 { font-size: 1.25rem; margin: 0 0 0.25rem; color: #1e40af; }
+        .muted { color: #6b7280; font-size: 0.875rem; }
         table { width: 100%; border-collapse: collapse; margin-top: 1.5rem; font-size: 0.875rem; }
-        th, td { text-align: left; padding: 0.5rem 0; border-bottom: 1px solid rgba(255,255,255,0.06); }
-        th { color: #a1a1aa; font-weight: 600; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.08em; }
+        th, td { text-align: left; padding: 0.5rem 0; border-bottom: 1px solid #e5e7eb; }
+        th { color: #6b7280; font-weight: 600; text-transform: uppercase; font-size: 0.65rem; letter-spacing: 0.08em; }
         .totals { margin-top: 1.5rem; text-align: right; }
         .totals div { margin: 0.25rem 0; }
-        .accent { color: #ff6b6b; }
+        .accent { color: #2563eb; }
         @media print { body { background: #fff; color: #000; } .card { border-color: #ccc; } }
     </style>
 </head>
 <body>
     <div class="card">
-        <h1>VisionSecur</h1>
+        <h1>SecurLed</h1>
         <p class="muted">Invoice {{ $order['displayOrderId'] ?? '' }}</p>
         <p class="muted">Date: {{ isset($order['placedAt']) ? \Carbon\Carbon::parse($order['placedAt'])->toFormattedDateString() : '—' }}</p>
 

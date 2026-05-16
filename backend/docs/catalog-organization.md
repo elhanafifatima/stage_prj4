@@ -18,6 +18,7 @@ Run:
 Options:
 
 - `--dry-run` Analyze only, no writes.
+- `--allow-delete-duplicates` Permanently delete duplicate product rows (SKU or name). **Off by default** — without this flag, duplicate rows are reported but not removed.
 - `--report=<name>` Custom report filename base.
 
 Outputs:
@@ -27,7 +28,7 @@ Outputs:
 
 ## What It Does
 
-1. **Deduplicates products**
+1. **Deduplicates products** (only with `--allow-delete-duplicates`)
    - By SKU first.
    - Fallback by normalized name.
    - Keeps the richest row (longest description) and removes duplicates.

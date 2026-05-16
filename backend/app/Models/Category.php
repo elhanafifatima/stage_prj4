@@ -15,6 +15,11 @@ class Category extends Model
         'slug',
     ];
 
+    public function products()
+    {
+        return $this->hasMany(Product::class, 'category_id');
+    }
+
     protected function casts(): array
     {
         return [

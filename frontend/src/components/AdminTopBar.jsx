@@ -1,14 +1,10 @@
 import { Link, useLocation } from 'react-router-dom'
 import { useAdminAuth } from '../context/AdminAuthContext.jsx'
-import { VS } from '../theme/precisionLens.js'
-
-const bg = '#121212'
-const muted = '#8B949E'
-const gradient = `linear-gradient(90deg, ${VS.coralFrom}, ${VS.coralTo})`
+import { ADMIN } from '../theme/precisionLens.js'
 
 function linkCls(active) {
-  return `text-[11px] font-black uppercase tracking-[0.2em] transition ${
-    active ? 'text-white underline decoration-2 underline-offset-8' : 'text-[#8B949E] hover:text-white/90'
+  return `pb-1 text-[11px] font-bold uppercase tracking-[0.18em] transition border-b-2 ${
+    active ? 'border-current' : 'border-transparent hover:opacity-80'
   }`
 }
 
@@ -16,37 +12,58 @@ export default function AdminTopBar() {
   const { pathname } = useLocation()
   const { admin } = useAdminAuth()
   const dash = pathname === '/admin' || pathname === '/admin/'
-  const orders = pathname.startsWith('/admin/orders')
   const inventory = pathname.startsWith('/admin/inventory') || pathname.startsWith('/admin/stock')
   const analytics = pathname.startsWith('/admin/analytics')
 
   const label = admin?.email ? admin.email.split('@')[0] : 'Admin'
-  const access = 'LEVEL 4 ACCESS'
+  const access = 'LEVEL 5 ACCESS'
+
+  const linkStyle = (active) => ({
+    color: active ? ADMIN.navy : ADMIN.muted,
+    borderBottomColor: active ? ADMIN.red : 'transparent',
+  })
 
   return (
     <header
-      className="flex shrink-0 items-center justify-between gap-4 border-b border-white/[0.06] px-6 py-4 lg:px-10"
-      style={{ backgroundColor: bg }}
+      className="flex shrink-0 items-center justify-between gap-4 border-b px-6 py-4 lg:px-10"
+      style={{ backgroundColor: ADMIN.topBar, borderColor: ADMIN.border }}
     >
       <nav className="flex flex-wrap items-center gap-6 lg:gap-10">
-        <Link to="/admin" className={linkCls(dash)} style={dash ? { textDecorationColor: VS.coralFrom } : undefined}>
-          Dashboard
+        <Link to="/admin" className={linkCls(dash)} style={linkStyle(dash)}>
+          System overview
         </Link>
-        <Link to="/admin/orders" className={linkCls(orders)} style={orders ? { textDecorationColor: VS.coralFrom } : undefined}>
-          Orders
+        <Link to="/admin/inventory" className={linkCls(inventory)} style={linkStyle(inventory)}>
+          Stock audit
         </Link>
-        <Link to="/admin/inventory" className={linkCls(inventory)}>
-          Inventory
+        <Link to="/admin/warehouse-layout" className={linkCls(pathname.startsWith('/admin/warehouse'))} style={linkStyle(pathname.startsWith('/admin/warehouse'))}>
+          Live map
         </Link>
-        <Link to="/admin" className={linkCls(analytics)}>
+        <Link to="/admin/analytics" className={linkCls(analytics)} style={linkStyle(analytics)}>
           Analytics
         </Link>
       </nav>
 
-      <div className="flex items-center gap-4">
+      <div className="flex min-w-0 flex-1 items-center justify-end gap-3 lg:max-w-md">
+        <div
+          className="hidden min-w-0 flex-1 items-center gap-2 rounded-lg border px-3 py-2 md:flex"
+          style={{ backgroundColor: ADMIN.pageBg, borderColor: ADMIN.border }}
+        >
+          <svg className="h-4 w-4 shrink-0 text-slate-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+            <path strokeLinecap="round" strokeLinejoin="round" d="m21 21-4.2-4.2M19 11a8 8 0 1 1-16 0 8 8 0 0 1 16 0Z" />
+          </svg>
+          <input
+            type="search"
+            placeholder="Global system search…"
+            className="min-w-0 flex-1 bg-transparent text-sm text-slate-800 placeholder:text-slate-400 focus:outline-none"
+          />
+        </div>
+      </div>
+
+      <div className="flex shrink-0 items-center gap-3">
         <button
           type="button"
-          className="relative flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-white/80 transition hover:bg-white/[0.08]"
+          className="relative flex h-10 w-10 items-center justify-center rounded-full border text-slate-600 transition hover:bg-slate-50"
+          style={{ borderColor: ADMIN.border }}
           aria-label="Notifications"
         >
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -56,11 +73,12 @@ export default function AdminTopBar() {
               d="M14.857 17.082A23.848 23.848 0 0 0 20.31 16c.44-.08.69-.53.62-1.02-.65-4.22-3.08-7.02-6.93-7.02s-6.28 2.8-6.93 7.02c-.07.49.18.94.62 1.02a23.85 23.85 0 0 0 5.453 1.082M9 17v.75a3 3 0 0 0 6 0V17"
             />
           </svg>
-          <span className="absolute right-2 top-2 h-2 w-2 rounded-full" style={{ background: VS.coralFrom }} />
+          <span className="absolute right-2 top-2 h-2 w-2 rounded-full" style={{ backgroundColor: ADMIN.red }} />
         </button>
         <button
           type="button"
-          className="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.04] text-white/80 transition hover:bg-white/[0.08]"
+          className="flex h-10 w-10 items-center justify-center rounded-full border text-slate-600 transition hover:bg-slate-50"
+          style={{ borderColor: ADMIN.border }}
           aria-label="Settings"
         >
           <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
@@ -73,15 +91,15 @@ export default function AdminTopBar() {
           </svg>
         </button>
         <div className="hidden items-center gap-3 sm:flex">
-          <div className="text-right">
-            <p className="text-xs font-bold capitalize text-white">{label} Profile</p>
-            <p className="text-[10px] font-mono uppercase tracking-wider" style={{ color: muted }}>
+          <div className="min-w-0 text-right">
+            <p className="truncate text-xs font-bold capitalize text-slate-900">{label}</p>
+            <p className="text-[10px] font-semibold uppercase tracking-wider" style={{ color: ADMIN.muted }}>
               {access}
             </p>
           </div>
           <div
-            className="flex h-11 w-11 items-center justify-center rounded-full border border-white/[0.1] text-sm font-bold text-white"
-            style={{ background: gradient }}
+            className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full border text-sm font-bold text-white"
+            style={{ backgroundColor: ADMIN.navy, borderColor: ADMIN.border }}
             aria-hidden
           >
             {label.slice(0, 1).toUpperCase()}

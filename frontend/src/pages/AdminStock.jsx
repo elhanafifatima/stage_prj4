@@ -1,12 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { fetchProducts, patchStock } from '../api/products.js'
-import { VS } from '../theme/precisionLens.js'
+import { ADMIN } from '../theme/precisionLens.js'
 
 const bg = '#000000'
 const card = '#1E1E1E'
 const muted = '#A1A1AA'
-const accent = VS.red
+const accent = ADMIN.red
 
 export default function AdminStock() {
   const [products, setProducts] = useState([])
@@ -17,10 +17,11 @@ export default function AdminStock() {
   const load = async () => {
     setLoading(true)
     try {
-      const data = await fetchProducts()
-      setProducts(data)
+      const res = await fetchProducts({ paginate: false, limit: 120 })
+      const rows = Array.isArray(res?.data) ? res.data : []
+      setProducts(rows)
       const d = {}
-      data.forEach((p) => {
+      rows.forEach((p) => {
         d[p.id] = String(p.stock_quantity)
       })
       setDraft(d)

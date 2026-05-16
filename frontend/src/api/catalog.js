@@ -1,15 +1,6 @@
-function resolveApiBase() {
-  const envBase = import.meta.env.VITE_API_URL
-  if (envBase && String(envBase).trim() !== '') {
-    return String(envBase).trim()
-  }
-  if (typeof window !== 'undefined' && window.location?.port === '5173') {
-    return ''
-  }
-  return 'http://127.0.0.1:8000'
-}
+import { resolveLaravelApiBase } from '../lib/apiBase.js'
 
-const base = resolveApiBase()
+const base = resolveLaravelApiBase()
 
 /** @deprecated Use fetchProducts from products.js (GET /api/products — full MongoDB catalog). */
 export async function fetchCatalogProducts() {

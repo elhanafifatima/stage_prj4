@@ -4,18 +4,30 @@ namespace Database\Seeders;
 
 use App\Models\AdminUser;
 use Illuminate\Database\Seeder;
-use Illuminate\Support\Facades\Hash;
-
 class AdminSeeder extends Seeder
 {
     public function run(): void
     {
-        AdminUser::query()->where('email', 'admin@opticprecision.test')->delete();
+        $email = strtolower(trim((string) env('DEFAULT_ADMIN_EMAIL', 'admin@gmail.com')));
+        $password = (string) env('DEFAULT_ADMIN_PASSWORD', 'admin123');
 
-        AdminUser::create([
-            'email' => 'admin@opticprecision.test',
-            'password' => Hash::make('admin123'),
-            'name' => 'Operations Admin',
+        $legacy = [
+            'admin@opticprecision.test',
+            'admin@securled.local',
+            'admin@securele.com',
+            'admin@gmail.com',
+            $email,
+        ];
+
+        AdminUser::query()
+            ->whereIn('role', ['admin', 'super_admin'])
+            ->whereIn('email', array_unique($legacy))
+            ->delete();
+
+        AdminUser::query()->create([
+            'email' => $email,
+            'password' => $password,
+            'name' => 'SecurLed Admin',
             'role' => 'admin',
         ]);
     }

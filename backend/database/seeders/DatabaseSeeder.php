@@ -13,6 +13,7 @@ class DatabaseSeeder extends Seeder
     {
         $this->call(ProductSeeder::class);
         $this->call(AdminSeeder::class);
-        $this->call(VisionSecurDemoOrdersSeeder::class);
+        $this->call(MoroccanClientsSeeder::class);
+        $this->call(SecurLedDemoOrdersSeeder::class);
     }
 }

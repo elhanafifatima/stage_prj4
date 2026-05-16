@@ -3,17 +3,18 @@
 namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
+use App\Services\ChatbotProductSerializer;
+use Illuminate\Http\Client\ConnectionException;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Log;
-use Illuminate\Http\Client\ConnectionException;
 
 /**
  * Proxies store chat to the Flask NLP service (single integration point for React).
  */
 class ChatbotController extends Controller
 {
-    public function chat(Request $request)
+    public function chat(Request $request, ChatbotProductSerializer $productSerializer)
     {
         $validated = $request->validate([
             'message' => ['required', 'string', 'min:1', 'max:2000'],
@@ -64,6 +65,8 @@ class ChatbotController extends Controller
                 ], 502);
             }
 
+            $payload = $this->enrichChatbotPayload($payload, $productSerializer);
+
             Log::debug('Chatbot upstream success', [
                 'url' => $url,
                 'intent' => $payload['intent'] ?? null,
@@ -101,5 +104,35 @@ class ChatbotController extends Controller
                 'products' => [],
             ], 502);
         }
+    }
+
+    /**
+     * @param  array<string, mixed>  $payload
+     * @return array<string, mixed>
+     */
+    private function enrichChatbotPayload(array $payload, ChatbotProductSerializer $productSerializer): array
+    {
+        $products = $payload['products'] ?? null;
+        if (! is_array($products) || $products === []) {
+            return $payload;
+        }
+
+        $productSerializer->resetRotationState();
+        $enriched = [];
+        foreach ($products as $idx => $row) {
+            if (! is_array($row)) {
+                continue;
+            }
+            $enriched[] = $productSerializer->matchOrSerialize($row, (int) $idx);
+        }
+        $payload['products'] = $enriched;
+
+        if (isset($payload['product']) && is_array($payload['product'])) {
+            $payload['product'] = $productSerializer->matchOrSerialize($payload['product'], 0);
+        } elseif ($enriched !== []) {
+            $payload['product'] = $enriched[0];
+        }
+
+        return $payload;
     }
 }

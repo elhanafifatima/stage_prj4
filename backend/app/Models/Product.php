@@ -2,6 +2,11 @@
 
 namespace App\Models;
 
+use App\Support\ProductImagePaths;
+use App\Support\ProductImageValidator;
+use App\Support\ProductImagesList;
+use App\Support\ProductPublicImageLocator;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Validation\ValidationException;
 use MongoDB\Laravel\Eloquent\Model;
 
@@ -29,6 +34,7 @@ class Product extends Model
         'category',
         'images',
         'image_url',
+        'image_name',
         'image_filename',
         'specs',
         'stock',
@@ -40,19 +46,26 @@ class Product extends Model
         'icon',
         'sort_order',
         'catalog_category',
+        'slug',
+        'import_asset_key',
         'brand',
         'rating',
         'catalog_sort_order',
         'warehouse',
         'warehouse_row',
         'warehouse_section',
+        'status',
     ];
+
+    public function category()
+    {
+        return $this->belongsTo(Category::class, 'category_id');
+    }
 
     protected function casts(): array
     {
         return [
             'price' => 'float',
-            'images' => 'array',
             'specs' => 'array',
             'stock' => 'integer',
             'stock_quantity' => 'integer',
@@ -62,6 +75,19 @@ class Product extends Model
         ];
     }
 
+    /**
+     * Always expose `images` as a real array (never a JSON string).
+     * Do not customize `set`: MongoDB Eloquent can incorrectly flatten array values onto the root document.
+     *
+     * @return Attribute<list<string>, never>
+     */
+    protected function images(): Attribute
+    {
+        return Attribute::make(
+            get: fn (mixed $value) => ProductImagesList::coerce($value),
+        );
+    }
+
     protected static function booted(): void
     {
         static::saving(function (Product $product): void {
@@ -69,16 +95,41 @@ class Product extends Model
             if (is_string($raw) && strtolower(trim($raw)) === 'default') {
                 $product->image_url = null;
             }
+            if (is_string($product->image_url) && trim($product->image_url) !== '') {
+                $product->image_url = ProductPublicImageLocator::normalizeProductImagePublicUrl($product->image_url);
+            }
 
-            $images = is_array($product->images) ? $product->images : [];
-            $images = array_values(array_filter(array_map(static fn ($u) => is_string($u) ? trim($u) : '', $images)));
+            $imgName = trim((string) ($product->image_name ?? ''));
+            if ($imgName !== '') {
+                $product->image_name = basename(str_replace('\\', '/', $imgName));
+            } elseif (is_string($product->image_url) && str_starts_with(trim($product->image_url), '/images/products/')) {
+                $path = trim($product->image_url);
+                if (! ProductPublicImageLocator::productImagePathIsNested($path)) {
+                    $base = basename(parse_url($path, PHP_URL_PATH) ?? $path);
+                    if ($base !== '' && $base !== '.' && $base !== '..') {
+                        $product->image_name = ProductImagePaths::sanitizeBasename($base);
+                    }
+                }
+            }
+
+            if (trim((string) ($product->image_name ?? '')) !== '') {
+                $currentUrl = trim((string) ($product->image_url ?? ''));
+                if ($currentUrl === '' || ! ProductPublicImageLocator::productImagePathIsNested($currentUrl)) {
+                    $product->image_url = ProductImagePaths::pathForProduct($product);
+                }
+            }
+
+            $images = ProductImagesList::coerce($product->images);
             if ($product->image_url && ! in_array($product->image_url, $images, true)) {
                 array_unshift($images, $product->image_url);
             }
-            if ($images !== []) {
-                $product->image_url = $images[0];
-            }
             $product->images = $images;
+
+            $resolved = ProductImageValidator::resolveForProduct($product);
+            if ($resolved !== null) {
+                $product->image_url = $resolved;
+                $product->images = [$resolved];
+            }
 
             if (! is_numeric($product->stock) && is_numeric($product->stock_quantity)) {
                 $product->stock = (int) $product->stock_quantity;
@@ -87,54 +138,26 @@ class Product extends Model
                 $product->stock_quantity = (int) $product->stock;
             }
 
-            if (! self::imageUrlPassesPolicy($product->image_url)) {
+            if (trim((string) ($product->image_name ?? '')) !== '' && ! ProductImagePaths::imageNamePassesPolicy((string) $product->image_name)) {
                 throw ValidationException::withMessages([
-                    'image_url' => [__('A valid local product image path is required.')],
+                    'image_name' => [__('The image name must be a safe file name with a supported extension.')],
                 ]);
             }
+
+            $validation = ProductImageValidator::validateForSave($product);
+            if (! $validation['valid']) {
+                throw ValidationException::withMessages([
+                    'image_url' => [__('A real product image file under /images/products/ is required.').' '.($validation['reason'] ?? '')],
+                ]);
+            }
+
+            $product->image_url = $validation['path'];
+            $product->images = [$validation['path']];
         });
     }
 
     public static function imageUrlPassesPolicy(?string $url): bool
     {
-        if (! is_string($url)) {
-            return false;
-        }
-
-        $trimmed = trim($url);
-        if ($trimmed === '') {
-            return false;
-        }
-
-        $lower = strtolower($trimmed);
-        if (in_array($lower, ['default', 'null', 'none', 'placeholder', 'n/a'], true)) {
-            return false;
-        }
-
-        if (str_starts_with($trimmed, '/images/products/')) {
-            return (bool) preg_match('/^\/images\/products\/[a-z0-9._-]+\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg|avif)$/i', $trimmed);
-        }
-
-        if ($trimmed === '/images/default-product.jpg') {
-            return true;
-        }
-
-        if (str_starts_with($trimmed, '/images/categories/')) {
-            return (bool) preg_match('/^\/images\/categories\/[a-z0-9._-]+\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg|avif)$/i', $trimmed);
-        }
-
-        if (str_starts_with($trimmed, '/images/generated/')) {
-            return (bool) preg_match('/^\/images\/generated\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg)$/i', $trimmed);
-        }
-
-        if (str_starts_with($trimmed, '/images/default/')) {
-            return (bool) preg_match('/^\/images\/default\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg|avif)$/i', $trimmed);
-        }
-
-        if (filter_var($trimmed, FILTER_VALIDATE_URL) === false) {
-            return false;
-        }
-
-        return str_starts_with($lower, 'https://') || str_starts_with($lower, 'http://');
+        return ProductImageValidator::fileExistsOnDisk(is_string($url) ? $url : null);
     }
 }

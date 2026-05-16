@@ -6,12 +6,21 @@ use App\Http\Controllers\Controller;
 use App\Models\Category;
 use App\Models\Product;
 use App\Rules\HumanText;
+use App\Support\CatalogCategoryQuery;
+use App\Support\ProductImagePaths;
+use App\Support\ProductImageResolver;
+use App\Support\ProductImagesList;
+use App\Support\ProductPublicImageLocator;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class ProductV2Controller extends Controller
 {
+    public function __construct(
+        private readonly ProductImageResolver $imageResolver
+    ) {}
+
     public function index(Request $request)
     {
         $validated = $request->validate([
@@ -32,7 +41,32 @@ class ProductV2Controller extends Controller
             $query->where('section', $validated['section']);
         }
         if (! empty($validated['category_id'])) {
-            $query->where('category_id', $validated['category_id']);
+            $rawId = trim((string) $validated['category_id']);
+            $needle = mb_strtolower($rawId, 'UTF-8');
+            $category = Category::query()
+                ->where('_id', $rawId)
+                ->orWhere('slug', $rawId)
+                ->orWhere('slug', $needle)
+                ->first();
+            $slug = mb_strtolower(trim((string) ($category?->slug ?? '')), 'UTF-8');
+            $name = mb_strtolower(trim((string) ($category?->name ?? '')), 'UTF-8');
+            $candidates = array_values(array_filter(array_unique([$needle, $slug, $rawId])));
+            $candidates = array_merge($candidates, CatalogCategoryQuery::variantsFromRouteSegment($slug !== '' ? $slug : $needle));
+            $candidates = array_values(array_unique(array_filter($candidates)));
+            $categoryDocIds = CatalogCategoryQuery::categoryDocumentIdsForSlugVariants($candidates);
+            $query->where(function ($q) use ($candidates, $name, $categoryDocIds) {
+                if ($candidates !== []) {
+                    $q->orWhereIn('category_id', $candidates)
+                        ->orWhereIn('catalog_category', $candidates)
+                        ->orWhereIn('category_key', $candidates);
+                }
+                if ($categoryDocIds !== []) {
+                    $q->orWhereIn('category_id', $categoryDocIds);
+                }
+                if ($name !== '') {
+                    $q->orWhere('category', 'like', '%'.$name.'%');
+                }
+            });
         } elseif (! empty($validated['category'])) {
             $needle = trim((string) $validated['category']);
             $query->where(function ($q) use ($needle) {
@@ -65,8 +99,12 @@ class ProductV2Controller extends Controller
             $query->orderByDesc('created_at')->orderByDesc('_id');
         }
 
+        $catalogCap = max(1, (int) config('securled.catalog_max_products', 60));
+        $query->limit($catalogCap);
+
         $rows = $query->get()->map(fn (Product $p) => $this->transform($p))->all();
         $rows = $this->deduplicateRows($rows);
+        $rows = array_slice($rows, 0, $catalogCap);
         $paginate = (bool) ($validated['paginate'] ?? true);
         if (! $paginate) {
             return response()->json($rows);
@@ -122,6 +160,7 @@ class ProductV2Controller extends Controller
         if (! $product) {
             abort(404);
         }
+
         return response()->json($this->transform($product));
     }
 
@@ -130,6 +169,7 @@ class ProductV2Controller extends Controller
         $validated = $this->validatePayload($request, false);
         $this->assertNoDuplicate($validated);
         $product = Product::create($validated);
+
         return response()->json($this->transform($product->fresh()), 201);
     }
 
@@ -143,6 +183,7 @@ class ProductV2Controller extends Controller
         $this->assertNoDuplicate($validated, $id);
         $product->fill($validated);
         $product->save();
+
         return response()->json($this->transform($product->fresh()));
     }
 
@@ -153,6 +194,7 @@ class ProductV2Controller extends Controller
             abort(404);
         }
         $product->delete();
+
         return response()->json(['message' => 'Product deleted']);
     }
 
@@ -178,6 +220,14 @@ class ProductV2Controller extends Controller
             $request->merge(['image_url' => $request->input('image')]);
         }
 
+        if ($request->filled('image_name') && ! $request->filled('image_url')) {
+            $cat = (string) $request->input('catalog_category', $request->input('category_id', $request->input('category_key', '')));
+            $folder = ProductImagePaths::folderSlugFromCategoryKey($cat);
+            $request->merge([
+                'image_url' => ProductImagePaths::publicPath($folder, (string) $request->input('image_name')),
+            ]);
+        }
+
         $rule = $partial ? 'sometimes' : 'required';
         $validated = $request->validate([
             'sku' => [$rule, 'string', 'max:64'],
@@ -187,6 +237,7 @@ class ProductV2Controller extends Controller
             'price' => [$rule, 'numeric', 'gt:0'],
             'category_id' => ['sometimes', 'nullable', 'string', 'max:120'],
             'category' => ['sometimes', 'nullable', 'string', 'max:120'],
+            'image_name' => ['sometimes', 'nullable', 'string', 'max:180'],
             'image_url' => [$rule, 'string', 'max:2000', Rule::notIn(['default']), function ($attribute, $value, $fail) {
                 if (! Product::imageUrlPassesPolicy(is_string($value) ? $value : null)) {
                     $fail('A valid HTTPS URL or /images/products local path is required.');
@@ -267,6 +318,7 @@ class ProductV2Controller extends Controller
             $seen[$key] = true;
             $out[] = $row;
         }
+
         return $out;
     }
 
@@ -279,7 +331,7 @@ class ProductV2Controller extends Controller
         $categoryId = (string) ($raw['category_id'] ?? $raw['catalog_category'] ?? Str::slug($category, '_'));
         $description = (string) ($raw['description'] ?? '');
         $images = $this->normalizeImagesField($raw['images'] ?? null);
-        $resolvedMain = $this->pickPrimaryImage($raw, $images);
+        $resolvedMain = $this->pickPrimaryImage($raw, $images, $p);
         if ($images === []) {
             $images = [$resolvedMain];
         } elseif (! in_array($resolvedMain, $images, true)) {
@@ -297,6 +349,8 @@ class ProductV2Controller extends Controller
             'price' => $price,
             'category' => $category,
             'category_id' => $categoryId,
+            'catalog_category' => isset($raw['catalog_category']) ? (string) $raw['catalog_category'] : null,
+            'image_name' => isset($raw['image_name']) ? (string) $raw['image_name'] : null,
             'image_url' => $resolvedMain,
             'image' => $resolvedMain,
             'images' => $images,
@@ -321,8 +375,10 @@ class ProductV2Controller extends Controller
         }
         if (str_starts_with($url, '/')) {
             $base = rtrim((string) config('app.url', 'http://127.0.0.1:8000'), '/');
+
             return $base.$url;
         }
+
         return $url;
     }
 
@@ -331,21 +387,7 @@ class ProductV2Controller extends Controller
      */
     private function normalizeImagesField(mixed $images): array
     {
-        $decoded = $images;
-        if (is_string($images)) {
-            $parsed = json_decode($images, true);
-            if (is_array($parsed)) {
-                $decoded = $parsed;
-            } elseif (trim($images) !== '') {
-                $decoded = [$images];
-            } else {
-                $decoded = [];
-            }
-        }
-
-        if (! is_array($decoded)) {
-            return [];
-        }
+        $decoded = ProductImagesList::coerce($images);
 
         return array_values(array_filter(array_map(function ($item): ?string {
             if (! is_string($item)) {
@@ -362,22 +404,63 @@ class ProductV2Controller extends Controller
      *
      * @param  list<string>  $images
      */
-    private function pickPrimaryImage(array $raw, array $images): string
+    private function pickPrimaryImage(array $raw, array $images, Product $product): string
     {
+        $category = (string) ($raw['category'] ?? 'Uncategorized');
+        $categoryKey = (string) (
+            $raw['category_key'] ?? $raw['category_id'] ?? $raw['catalog_category'] ?? Str::slug($category, '_')
+        );
+
+        $stored = ProductPublicImageLocator::normalizeProductImagePublicUrl(trim((string) ($raw['image_url'] ?? '')));
+        if ($stored !== '' && Product::imageUrlPassesPolicy($stored)) {
+            $existing = ProductPublicImageLocator::resolveToExistingPublicUrl($stored, $product);
+            if ($existing !== null) {
+                return $this->resolveImageUrl($existing) ?? $existing;
+            }
+        }
+
+        $fromImageName = ProductImagePaths::pathForProduct($product);
+        if ($fromImageName !== null && ProductPublicImageLocator::exists($fromImageName)) {
+            return $this->resolveImageUrl($fromImageName) ?? $fromImageName;
+        }
+
         $fromImage = $this->resolveImageUrl(isset($raw['image']) ? (string) $raw['image'] : null);
         if (is_string($fromImage) && $fromImage !== '') {
-            return $fromImage;
+            $p = ProductPublicImageLocator::publicPathFromUrl($fromImage);
+            if ($p !== null && str_starts_with($p, '/images/') && ProductPublicImageLocator::exists($p)) {
+                return $fromImage;
+            }
+            if ($p === null && (str_starts_with(strtolower($fromImage), 'http://') || str_starts_with(strtolower($fromImage), 'https://'))) {
+                return $fromImage;
+            }
         }
 
         $fromImageUrl = $this->resolveImageUrl(isset($raw['image_url']) ? (string) $raw['image_url'] : null);
         if (is_string($fromImageUrl) && $fromImageUrl !== '') {
-            return $fromImageUrl;
+            $p = ProductPublicImageLocator::publicPathFromUrl($fromImageUrl) ?? (str_starts_with($fromImageUrl, '/images/') ? $fromImageUrl : null);
+            if ($p !== null && ProductPublicImageLocator::exists($p)) {
+                return $fromImageUrl;
+            }
+            if ($p === null && (str_starts_with(strtolower($fromImageUrl), 'http://') || str_starts_with(strtolower($fromImageUrl), 'https://'))) {
+                return $fromImageUrl;
+            }
         }
 
-        if ($images !== []) {
-            return $images[0];
+        foreach ($images as $candidate) {
+            if (! is_string($candidate) || $candidate === '') {
+                continue;
+            }
+            $p = ProductPublicImageLocator::publicPathFromUrl($candidate) ?? (str_starts_with($candidate, '/images/') ? $candidate : null);
+            if ($p !== null && ProductPublicImageLocator::exists($p)) {
+                return $candidate;
+            }
+            if ($p === null && (str_starts_with(strtolower($candidate), 'http://') || str_starts_with(strtolower($candidate), 'https://'))) {
+                return $candidate;
+            }
         }
 
-        return '/images/default-product.jpg';
+        $fallback = $this->imageResolver->resolve($product, $categoryKey, $category, 0);
+
+        return $this->resolveImageUrl($fallback) ?? $this->resolveImageUrl('/images/default-product.jpg');
     }
 }

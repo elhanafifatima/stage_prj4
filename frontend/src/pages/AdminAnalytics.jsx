@@ -11,7 +11,7 @@ import {
 } from 'recharts'
 import { apiAdminOrderStats, apiAdminOrders } from '../api/adminApi.js'
 import { useToast } from '../context/ToastContext.jsx'
-import { VS } from '../theme/precisionLens.js'
+import { ADMIN } from '../theme/precisionLens.js'
 
 const surface = '#121212'
 const card = '#1A1A1A'
@@ -57,7 +57,7 @@ export default function AdminAnalytics() {
         <h1 className="text-2xl font-bold tracking-tight text-white lg:text-3xl">Analytics</h1>
         <p className="mt-1 text-sm" style={{ color: muted }}>
           Order volume and revenue snapshot —{' '}
-          <Link to="/admin" className="underline-offset-2 hover:underline" style={{ color: VS.coralFrom }}>
+          <Link to="/admin" className="underline-offset-2 hover:underline" style={{ color: ADMIN.coralFrom }}>
             Dashboard
           </Link>
         </p>
@@ -118,7 +118,7 @@ export default function AdminAnalytics() {
                     contentStyle={{ backgroundColor: '#1A1A1A', border: '1px solid rgba(255,255,255,0.08)' }}
                     formatter={(v) => [v, 'Count']}
                   />
-                  <Bar dataKey="n" fill={VS.coralFrom} radius={[6, 6, 0, 0]} />
+                  <Bar dataKey="n" fill={ADMIN.coralFrom} radius={[6, 6, 0, 0]} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -142,7 +142,7 @@ export default function AdminAnalytics() {
             <Link
               to="/admin/orders"
               className="mt-4 inline-block text-xs font-bold uppercase tracking-wider hover:underline"
-              style={{ color: VS.coralFrom }}
+              style={{ color: ADMIN.coralFrom }}
             >
               Open orders →
             </Link>

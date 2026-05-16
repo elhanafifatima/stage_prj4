@@ -5,6 +5,6 @@
   <circle cx="400" cy="310" r="52" fill="#1d4ed8"/>
   <rect x="200" y="130" width="120" height="45" rx="8" fill="#333"/>
   <text x="400" y="520" text-anchor="middle" font-family="Arial, sans-serif" font-size="28" fill="#d1d5db">
-    VisionSecur Product
+    SecurLed Product
   </text>
 </svg>

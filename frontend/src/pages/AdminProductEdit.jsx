@@ -4,11 +4,12 @@ import { apiCreateProduct, apiUpdateProduct } from '../api/adminApi.js'
 import { fetchProduct } from '../api/products.js'
 import { useToast } from '../context/ToastContext.jsx'
 import { humanTextError, nonNegativeIntError, positiveAmountError } from '../lib/formValidation.js'
-import { VS } from '../theme/precisionLens.js'
+import { buildProductImagePathFromRow } from '../lib/productImagePath.js'
+import { ADMIN } from '../theme/precisionLens.js'
 
 const bg = '#000000'
 const card = '#1E1E1E'
-const accent = VS.red
+const accent = ADMIN.red
 const muted = '#8B949E'
 
 const inputCls =
@@ -35,6 +36,7 @@ export default function AdminProductEdit() {
     section: '',
     badge: '',
     catalog_category: '',
+    image_name: '',
     brand: '',
     rating: '',
     catalog_sort_order: '',
@@ -66,6 +68,7 @@ export default function AdminProductEdit() {
           section: p.section ?? '',
           badge: p.badge ?? '',
           catalog_category: p.catalog_category ?? '',
+          image_name: p.image_name ?? '',
           brand: p.brand ?? '',
           rating: p.rating != null ? String(p.rating) : '',
           catalog_sort_order: p.catalog_sort_order != null ? String(p.catalog_sort_order) : '',
@@ -110,6 +113,7 @@ export default function AdminProductEdit() {
       section: form.section.trim() || null,
       badge: form.badge.trim() || null,
       catalog_category: form.catalog_category.trim() || null,
+      image_name: form.image_name.trim() || null,
       brand: form.brand.trim() || null,
       rating: rating != null && Number.isFinite(rating) ? rating : null,
       catalog_sort_order: catSort,
@@ -130,13 +134,22 @@ export default function AdminProductEdit() {
     if (pErr) err.price = pErr
     const stErr = nonNegativeIntError(form.stock_quantity, 'Stock')
     if (stErr) err.stock_quantity = stErr
-    if (!form.image_url.trim() || form.image_url.trim().toLowerCase() === 'default') {
-      err.image_url = 'Provide an HTTPS URL or /images/products local path.'
+    const hasNamed =
+      form.image_name.trim() !== '' &&
+      form.catalog_category.trim() !== '' &&
+      buildProductImagePathFromRow({
+        image_name: form.image_name,
+        catalog_category: form.catalog_category,
+      }) !== ''
+    if (hasNamed) {
+      // image_url derived server-side from image_name + catalog_category
+    } else if (!form.image_url.trim() || form.image_url.trim().toLowerCase() === 'default') {
+      err.image_url = 'Provide image file name + catalog category, or an HTTPS URL, or a full /images/products/... path.'
     } else {
       const value = form.image_url.trim()
       if (value.startsWith('/images/products/')) {
-        const ok = /^\/images\/products\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg)$/i.test(value)
-        if (!ok) err.image_url = 'Local image path must look like /images/products/file.jpg'
+        const ok = /^\/images\/products\/[a-z0-9._-]+\/[a-z0-9._-]+\.(jpg|jpeg|png|webp|svg|avif)$/i.test(value)
+        if (!ok) err.image_url = 'Local path must look like /images/products/category-folder/file.jpg'
       } else {
         try {
           const u = new URL(value)
@@ -276,24 +289,43 @@ export default function AdminProductEdit() {
               <input className={inputCls} value={form.category} onChange={(e) => set('category', e.target.value)} />
             </div>
           </div>
-          <div>
-            <label className={labelCls} style={{ color: muted }}>
-              Image URL (HTTPS or /images/products/...) *
-            </label>
-            <input
-              className={inputCls}
-              type="text"
-              inputMode="text"
-              placeholder="https://... or /images/products/camera.jpg"
-              value={form.image_url}
-              onChange={(e) => {
-                set('image_url', e.target.value)
-                if (formErrors.image_url) setFormErrors((x) => ({ ...x, image_url: undefined }))
-              }}
-              required
-            />
-            {formErrors.image_url ? <p className="mt-1 text-xs text-red-400">{formErrors.image_url}</p> : null}
+          <div className="grid gap-4 sm:grid-cols-2">
+            <div>
+              <label className={labelCls} style={{ color: muted }}>
+                Image file name (basename)
+              </label>
+              <input
+                className={inputCls}
+                type="text"
+                placeholder="surveillance-product-01.jpg"
+                value={form.image_name}
+                onChange={(e) => {
+                  set('image_name', e.target.value)
+                  if (formErrors.image_url) setFormErrors((x) => ({ ...x, image_url: undefined }))
+                }}
+              />
+              <p className="mt-1 text-[11px]" style={{ color: muted }}>
+                Used with catalog category to build <code className="text-white/80">/images/products/…</code>
+              </p>
+            </div>
+            <div>
+              <label className={labelCls} style={{ color: muted }}>
+                Image URL (optional if file name set)
+              </label>
+              <input
+                className={inputCls}
+                type="text"
+                inputMode="text"
+                placeholder="https://... or /images/products/…/file.jpg"
+                value={form.image_url}
+                onChange={(e) => {
+                  set('image_url', e.target.value)
+                  if (formErrors.image_url) setFormErrors((x) => ({ ...x, image_url: undefined }))
+                }}
+              />
+            </div>
           </div>
+          {formErrors.image_url ? <p className="text-xs text-red-400">{formErrors.image_url}</p> : null}
           <div className="grid gap-4 sm:grid-cols-2">
             <div>
               <label className={labelCls} style={{ color: muted }}>
@@ -303,12 +335,15 @@ export default function AdminProductEdit() {
             </div>
             <div>
               <label className={labelCls} style={{ color: muted }}>
-                Catalog category
+                Catalog category (for image path)
               </label>
               <input
                 className={inputCls}
                 value={form.catalog_category}
-                onChange={(e) => set('catalog_category', e.target.value)}
+                onChange={(e) => {
+                  set('catalog_category', e.target.value)
+                  if (formErrors.image_url) setFormErrors((x) => ({ ...x, image_url: undefined }))
+                }}
                 placeholder="surveillance_cameras…"
               />
             </div>

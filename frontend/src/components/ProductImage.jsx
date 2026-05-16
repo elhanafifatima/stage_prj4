@@ -1,70 +1,72 @@
 import { useCallback, useEffect, useState } from 'react'
+import {
+  PRODUCT_IMAGE_DEBUG,
+  toSiteRelativeImageSrc,
+  debugProductImagePipeline,
+  isValidProductImagePath,
+} from '../lib/productImagePath.js'
 
-/** Last-resort local asset if product/category image fails. */
-export const PRODUCT_IMAGE_FALLBACK = '/images/default-product.jpg'
-
-const LOCAL_PRODUCTS_IMAGE_RE = /^\/images\/products\/[a-z0-9-]+\/[a-z0-9._-]+\.jpg$/i
-
-function isValidHttpUrl(value) {
-  if (typeof value !== 'string' || !value.trim()) return false
-  try {
-    const parsed = new URL(value)
-    return parsed.protocol === 'http:' || parsed.protocol === 'https:'
-  } catch {
-    return false
-  }
-}
+export { PRODUCT_IMAGE_FALLBACK } from '../lib/productImagePath.js'
 
 export function normalizeProductImageSrc(rawSrc) {
   const value = typeof rawSrc === 'string' ? rawSrc.trim() : ''
-  if (!value) return PRODUCT_IMAGE_FALLBACK
+  if (!value) return ''
 
-  if (isValidHttpUrl(value)) {
-    return value
+  const siteRelative = toSiteRelativeImageSrc(value)
+  const candidate = (siteRelative.trim() || value).replace(/\\/g, '/')
+  const normalized = candidate.startsWith('/') ? candidate : `/${candidate}`
+
+  if (isValidProductImagePath(normalized)) {
+    return normalized.replace(/\/{2,}/g, '/')
   }
 
-  const normalized = value.startsWith('/') ? value : `/${value}`
-  if (normalized === PRODUCT_IMAGE_FALLBACK) {
-    return PRODUCT_IMAGE_FALLBACK
-  }
-
-  if (LOCAL_PRODUCTS_IMAGE_RE.test(normalized)) {
-    return normalized
-  }
-
-  return PRODUCT_IMAGE_FALLBACK
+  return ''
 }
 
-/**
- * Lazy-loaded product image with skeleton and broken-URL fallback.
- */
 export default function ProductImage({
   src,
   alt = '',
   className = '',
   imgClassName = '',
   aspectClass = 'aspect-[4/3]',
+  debugRow = null,
+  debugContext = 'ProductImage',
 }) {
-  const [phase, setPhase] = useState('loading')
-  const [activeSrc, setActiveSrc] = useState(normalizeProductImageSrc(src))
+  const normalized = normalizeProductImageSrc(src)
+  const [phase, setPhase] = useState(normalized ? 'loading' : 'invalid')
+  const [activeSrc, setActiveSrc] = useState(normalized)
 
   useEffect(() => {
-    setPhase('loading')
-    setActiveSrc(normalizeProductImageSrc(src))
-  }, [src])
+    const next = normalizeProductImageSrc(src)
+    setActiveSrc(next)
+    setPhase(next ? 'loading' : 'invalid')
+    if (PRODUCT_IMAGE_DEBUG && debugRow) {
+      debugProductImagePipeline(debugRow, `${debugContext}:mount`, next, null)
+    }
+  }, [src, debugRow, debugContext])
 
   const onLoad = useCallback(() => {
     setPhase('loaded')
-  }, [])
+    if (PRODUCT_IMAGE_DEBUG && debugRow) {
+      debugProductImagePipeline(debugRow, `${debugContext}:load`, activeSrc, true)
+    }
+  }, [activeSrc, debugRow, debugContext])
 
   const onError = useCallback(() => {
-    // Keep noisy API/product issues visible while preserving UX.
-    console.warn('[ProductImage] Broken image URL, falling back to default:', activeSrc)
-    setPhase('error')
-    setActiveSrc((u) => (u === PRODUCT_IMAGE_FALLBACK ? u : PRODUCT_IMAGE_FALLBACK))
-  }, [activeSrc])
+    console.warn('[ProductImage] Broken image URL — hiding:', activeSrc)
+    if (PRODUCT_IMAGE_DEBUG && debugRow) {
+      debugProductImagePipeline(debugRow, `${debugContext}:error`, activeSrc, false)
+    }
+    setPhase('invalid')
+    setActiveSrc('')
+  }, [activeSrc, debugRow, debugContext])
+
+  if (!activeSrc || phase === 'invalid') {
+    return null
+  }
 
   const showSkeleton = phase === 'loading'
+  const imgVisible = phase === 'loaded'
 
   return (
     <div className={`relative overflow-hidden rounded-xl border border-neutral-200 bg-white ${aspectClass} ${className}`}>
@@ -75,13 +77,13 @@ export default function ProductImage({
         />
       ) : null}
       <img
-        src={activeSrc || PRODUCT_IMAGE_FALLBACK}
+        src={activeSrc}
         alt={alt}
         loading="lazy"
         decoding="async"
         onLoad={onLoad}
         onError={onError}
-        className={`h-full w-full object-cover object-center transition duration-500 ease-out ${phase === 'loaded' ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.02]'} ${imgClassName}`}
+        className={`h-full w-full object-cover object-center transition duration-500 ease-out ${imgVisible ? 'opacity-100 scale-100' : 'opacity-0 scale-[1.02]'} ${imgClassName}`}
       />
     </div>
   )

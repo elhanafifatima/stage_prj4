@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\Product;
+use App\Services\ChatbotProductSerializer;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Cache;
 
@@ -15,6 +16,10 @@ use Illuminate\Support\Facades\Cache;
  */
 class ChatbotCatalogController extends Controller
 {
+    public function __construct(
+        private readonly ChatbotProductSerializer $productSerializer,
+    ) {}
+
     /** @var list<string> */
     private const STOPWORDS = [
         'the', 'a', 'an', 'and', 'or', 'for', 'to', 'of', 'in', 'on', 'at', 'by', 'with',
@@ -42,10 +47,12 @@ class ChatbotCatalogController extends Controller
             return response()->json(['products' => [], 'query' => $q, 'matched' => 0]);
         }
 
+        $cap = max(1, (int) config('securled.catalog_max_products', 60));
+
         $candidates = Cache::remember(
-            'chatbot:search:'.md5($q.'|'.implode('|', $tokens)),
+            'chatbot:search:'.md5($q.'|'.implode('|', $tokens).'|'.$cap),
             now()->addSeconds(20),
-            function () use ($tokens, $q) {
+            function () use ($tokens, $q, $cap) {
                 return Product::query()
                     ->where(function ($outer) use ($tokens, $q) {
                         $phrase = '%'.$q.'%';
@@ -69,7 +76,7 @@ class ChatbotCatalogController extends Controller
                         }
                     })
                     ->orderBy('sort_order')
-                    ->limit(80)
+                    ->limit($cap)
                     ->get();
             }
         );
@@ -107,9 +114,11 @@ class ChatbotCatalogController extends Controller
             ->sortByDesc('score')
             ->values();
 
+        $this->productSerializer->resetRotationState();
         $products = $ranked
             ->take(12)
-            ->map(fn (array $row) => $this->serializeProduct($row['product']))
+            ->values()
+            ->map(fn (array $row, int $i) => $this->productSerializer->serialize($row['product'], $i))
             ->values();
 
         return response()->json([
@@ -126,12 +135,13 @@ class ChatbotCatalogController extends Controller
     {
         $this->ensureChatbotKey($request);
 
-        $limit = (int) $request->query('limit', 40);
-        $limit = max(0, min(120, $limit));
+        $cap = max(1, (int) config('securled.catalog_max_products', 60));
+        $limit = (int) $request->query('limit', $cap);
+        $limit = max(0, min($cap, $limit));
 
-        $cacheKey = 'chatbot:list:'.$limit;
-        $payload = Cache::remember($cacheKey, now()->addSeconds(20), function () use ($limit) {
-            $total = Product::query()->count();
+        $cacheKey = 'chatbot:list:'.$limit.':'.$cap;
+        $payload = Cache::remember($cacheKey, now()->addSeconds(20), function () use ($limit, $cap) {
+            $total = min(Product::query()->count(), $cap);
 
             if ($limit === 0) {
                 return [
@@ -144,10 +154,11 @@ class ChatbotCatalogController extends Controller
             $rows = Product::query()
                 ->orderBy('sort_order')
                 ->orderBy('_id')
-                ->limit($limit)
+                ->limit(min($limit, $cap))
                 ->get();
 
-            $products = $rows->map(fn (Product $p) => $this->serializeProduct($p))->values();
+            $this->productSerializer->resetRotationState();
+            $products = $rows->values()->map(fn (Product $p, int $i) => $this->productSerializer->serialize($p, $i))->values();
 
             return [
                 'total' => $total,
@@ -161,51 +172,12 @@ class ChatbotCatalogController extends Controller
 
     private function ensureChatbotKey(Request $request): void
     {
-        $secret = config('visionsecur.chatbot_api_key');
+        $secret = config('securled.chatbot_api_key');
         if (is_string($secret) && $secret !== '') {
             if ($request->header('X-Chatbot-Key') !== $secret) {
                 abort(403, 'Invalid chatbot credentials');
             }
         }
-    }
-
-    private function placeholderImageUrl(): string
-    {
-        $raw = config('visionsecur.product_placeholder_image_url');
-        if (is_string($raw) && filter_var($raw, FILTER_VALIDATE_URL) && str_starts_with(strtolower($raw), 'https://')) {
-            return $raw;
-        }
-
-        return 'https://placehold.co/640x400/111827/9ca3af/png?text=VisionSecur';
-    }
-
-    /**
-     * @return array<string, mixed>
-     */
-    private function serializeProduct(Product $p): array
-    {
-        $raw = $p->toArray();
-        $imageUrl = $p->image_url ?? $raw['image'] ?? $raw['imageUrl'] ?? null;
-        $imageUrl = is_string($imageUrl) ? trim($imageUrl) : '';
-        if ($imageUrl === '' || ! Product::imageUrlPassesPolicy($imageUrl)) {
-            $imageUrl = $this->placeholderImageUrl();
-        } elseif (str_starts_with($imageUrl, '/')) {
-            $imageUrl = rtrim((string) config('app.url', 'http://127.0.0.1:8000'), '/').$imageUrl;
-        }
-        $desc = $p->description ?? '';
-        $desc = is_string($desc) ? $desc : '';
-
-        return [
-            'id' => (string) $p->_id,
-            'name' => (string) ($p->name ?? 'Product'),
-            'sku' => $p->sku !== null ? (string) $p->sku : null,
-            'price' => (float) ($p->price ?? 0),
-            'stock_quantity' => (int) ($p->stock_quantity ?? 0),
-            'stock' => (int) ($p->stock_quantity ?? 0),
-            'image' => $imageUrl,
-            'image_url' => $imageUrl,
-            'description' => $desc,
-        ];
     }
 
     /**

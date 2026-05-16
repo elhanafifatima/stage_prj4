@@ -1,11 +1,6 @@
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAdminAuth } from '../context/AdminAuthContext.jsx'
-import { VS } from '../theme/precisionLens.js'
-
-const bg = '#000000'
-const muted = '#8B949E'
-const sentinel = '#FF6B6B'
-const gradientBtn = `linear-gradient(135deg, ${VS.coralFrom}, ${VS.coralTo})`
+import { BRAND, ADMIN } from '../theme/precisionLens.js'
 
 function NavIconDashboard() {
   return (
@@ -71,19 +66,35 @@ function NavIconLogout() {
   )
 }
 
+function ShieldMark() {
+  return (
+    <div
+      className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-white"
+      style={{ backgroundColor: ADMIN.red }}
+      aria-hidden
+    >
+      <svg className="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.8">
+        <path strokeLinecap="round" strokeLinejoin="round" d="M12 3 5 6v5c0 5 3.5 9.5 7 11 3.5-1.5 7-6 7-11V6l-7-3Z" />
+        <path strokeLinecap="round" strokeLinejoin="round" d="m9 12 2 2 4-4" />
+      </svg>
+    </div>
+  )
+}
+
 function itemCls(active) {
   return `flex items-center gap-3 rounded-r-lg border-l-[3px] px-4 py-3 text-sm font-medium transition ${
-    active ? 'text-white' : 'border-transparent border-l-[3px] text-[#8B949E] hover:bg-white/[0.04] hover:text-white'
+    active ? '' : 'border-transparent text-slate-600 hover:bg-white/60 hover:text-slate-900'
   }`
 }
 
 function itemStyle(active) {
   return active
     ? {
-        borderLeftColor: VS.coralFrom,
-        background: `linear-gradient(90deg, rgba(255,107,107,0.2), rgba(255,142,142,0.06))`,
+        borderLeftColor: ADMIN.activeNavBar,
+        backgroundColor: ADMIN.activeNavBg,
+        color: ADMIN.navy,
       }
-    : { borderLeftColor: 'transparent' }
+    : { borderLeftColor: 'transparent', color: ADMIN.muted }
 }
 
 export default function AdminSidebar() {
@@ -102,15 +113,26 @@ export default function AdminSidebar() {
 
   return (
     <aside
-      className="flex min-h-0 w-64 shrink-0 flex-col border-r border-white/[0.06] px-3 py-8"
-      style={{ backgroundColor: bg }}
+      className="flex min-h-0 w-64 shrink-0 flex-col border-r px-3 py-8"
+      style={{ backgroundColor: ADMIN.sidebarBg, borderColor: ADMIN.border }}
     >
       <div className="px-3 pb-6">
-        <p className="text-lg font-black tracking-tight text-white">VisionSecur</p>
-        <p className="mt-2 text-[9px] font-bold uppercase leading-relaxed tracking-[0.18em]" style={{ color: sentinel }}>
-          The Obsidian Sentinel — Command Center v1.0
-        </p>
+        <div className="flex items-start gap-3">
+          <ShieldMark />
+          <div>
+            <p className="text-lg font-bold tracking-tight" style={{ color: ADMIN.navy }}>
+              {BRAND.adminName}
+            </p>
+            <p className="mt-1 text-[9px] font-bold uppercase tracking-[0.2em]" style={{ color: ADMIN.muted }}>
+              {BRAND.adminTagline}
+            </p>
+          </div>
+        </div>
       </div>
+
+      <p className="px-3 pb-2 text-[10px] font-bold uppercase tracking-[0.2em]" style={{ color: ADMIN.muted }}>
+        Admin portal
+      </p>
 
       <nav className="flex flex-col gap-1">
         <Link to="/admin" className={itemCls(dashActive)} style={itemStyle(dashActive)}>
@@ -119,7 +141,7 @@ export default function AdminSidebar() {
         </Link>
         <Link to="/admin/inventory" className={itemCls(productsNavActive)} style={itemStyle(productsNavActive)}>
           <NavIconInventory />
-          Products
+          Inventory
         </Link>
         <Link to="/admin/orders" className={itemCls(ordersActive)} style={itemStyle(ordersActive)}>
           <NavIconOrders />
@@ -127,7 +149,7 @@ export default function AdminSidebar() {
         </Link>
         <Link to="/admin/warehouse-layout" className={itemCls(warehouseActive)} style={itemStyle(warehouseActive)}>
           <NavIconCamera />
-          Warehouse map
+          Live map
         </Link>
         <Link to="/admin/analytics" className={itemCls(analyticsActive)} style={itemStyle(analyticsActive)}>
           <NavIconChart />
@@ -135,7 +157,7 @@ export default function AdminSidebar() {
         </Link>
         <Link to="/admin/service-requests" className={itemCls(serviceRequestsActive)} style={itemStyle(serviceRequestsActive)}>
           <NavIconHelp />
-          Service Requests
+          Service requests
         </Link>
         <Link to="/admin/alerts" className={itemCls(pathname.startsWith('/admin/alerts'))} style={itemStyle(pathname.startsWith('/admin/alerts'))}>
           <NavIconLogs />
@@ -148,16 +170,16 @@ export default function AdminSidebar() {
       <div className="px-2">
         <Link
           to="/admin/products/new/edit"
-          className="flex w-full items-center justify-center rounded-lg py-3 text-xs font-black uppercase tracking-wide text-white shadow-lg transition hover:brightness-110"
-          style={{ background: gradientBtn }}
+          className="flex w-full items-center justify-center rounded-lg py-3 text-xs font-bold uppercase tracking-wide text-white shadow transition hover:opacity-95"
+          style={{ backgroundColor: ADMIN.red }}
         >
-          + Add product
+          + New deployment
         </Link>
       </div>
 
-      <div className="mt-6 space-y-1 border-t border-white/[0.06] pt-6">
-        <div className="flex items-center gap-2 px-4 py-2 text-xs" style={{ color: muted }}>
-          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/20 text-emerald-400">
+      <div className="mt-6 space-y-1 border-t pt-6" style={{ borderColor: ADMIN.border }}>
+        <div className="flex items-center gap-2 px-4 py-2 text-xs" style={{ color: ADMIN.muted }}>
+          <span className="flex h-6 w-6 items-center justify-center rounded-full bg-emerald-500/15 text-emerald-600">
             <svg className="h-3.5 w-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M5 13l4 4L19 7" />
             </svg>
@@ -166,11 +188,11 @@ export default function AdminSidebar() {
         </div>
         <Link
           to="/support"
-          className="flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition hover:bg-white/[0.04]"
-          style={{ color: muted }}
+          className="flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition hover:bg-white/50"
+          style={{ color: ADMIN.muted }}
         >
           <NavIconHelp />
-          Help
+          Support
         </Link>
         <button
           type="button"
@@ -178,8 +200,8 @@ export default function AdminSidebar() {
             await logout()
             navigate('/admin/login', { replace: true })
           }}
-          className="flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition hover:bg-white/[0.04]"
-          style={{ color: muted }}
+          className="flex w-full items-center gap-3 rounded-lg px-4 py-2.5 text-sm transition hover:bg-white/50"
+          style={{ color: ADMIN.muted }}
         >
           <NavIconLogout />
           Logout

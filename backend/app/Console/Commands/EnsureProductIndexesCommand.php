@@ -31,9 +31,11 @@ class EnsureProductIndexesCommand extends Command
 
             $wanted = [
                 ['category_id' => 1],
+                ['catalog_category' => 1],
                 ['price' => 1],
                 ['created_at' => -1],
                 ['name' => 1],
+                ['slug' => 1],
             ];
 
             foreach ($wanted as $indexKey) {
@@ -70,6 +72,26 @@ class EnsureProductIndexesCommand extends Command
                 ]
             );
 
+            $collection->createIndex(
+                ['import_asset_key' => 1],
+                [
+                    'name' => 'uniq_import_asset_key',
+                    'unique' => true,
+                    'background' => true,
+                    'sparse' => true,
+                ]
+            );
+
+            $collection->createIndex(
+                ['slug' => 1],
+                [
+                    'name' => 'uniq_slug',
+                    'unique' => true,
+                    'background' => true,
+                    'sparse' => true,
+                ]
+            );
+
             if ((bool) $this->option('drop-legacy')) {
                 $indexes = $collection->listIndexes();
                 foreach ($indexes as $idx) {
@@ -83,7 +105,7 @@ class EnsureProductIndexesCommand extends Command
                 }
             }
 
-            $this->info('Product indexes ensured: category_id, price, created_at, name, uniq_sku, uniq_name_model.');
+            $this->info('Product indexes ensured: category_id, catalog_category, slug, price, created_at, name, uniq_sku, uniq_name_model, uniq_import_asset_key, uniq_slug.');
 
             return self::SUCCESS;
         } catch (\Throwable $e) {

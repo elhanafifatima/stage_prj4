@@ -5,15 +5,13 @@ import { useCart } from '../context/CartContext.jsx'
 import { useToast } from '../context/ToastContext.jsx'
 import { PL } from '../theme/precisionLens.js'
 
-const card = '#121212'
-
 function formatUsd(n) {
   return new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(n)
 }
 
 function IconTrash() {
   return (
-    <svg className="h-5 w-5 text-white/40 transition hover:text-red-400" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
+    <svg className="h-5 w-5 text-slate-400 transition hover:text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="1.5">
       <path
         strokeLinecap="round"
         strokeLinejoin="round"
@@ -44,24 +42,26 @@ export default function Cart() {
   const total = afterDiscount + tax
 
   const applyPromo = () => {
-    if (promo.trim().toUpperCase() === 'PRECISION') {
+    if (promo.trim().toUpperCase() === 'SECURLED') {
       setPromoApplied(true)
-      showToast('Promo PRECISION applied — 5% off subtotal.', 'success')
+      showToast('Promo SECURLED applied — 5% off subtotal.', 'success')
     } else if (promo.trim()) {
       showToast('That promo code is not valid.', 'error')
     }
   }
 
+  const cardStyle = { backgroundColor: PL.white, borderColor: PL.border }
+
   return (
-    <div className="min-h-screen bg-black pb-28 font-[Inter,system-ui,sans-serif] text-white md:pb-12">
+    <div className="min-h-screen pb-28 font-[Inter,system-ui,sans-serif] md:pb-12" style={{ backgroundColor: PL.cream, color: PL.navy }}>
       <main className="mx-auto max-w-7xl px-5 py-8 md:px-10 md:py-12">
-        <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-white/40">Current selection</p>
-        <h1 className="mt-2 text-3xl font-black uppercase tracking-tight md:text-4xl">Your basket</h1>
+        <p className="text-[10px] font-bold uppercase tracking-[0.35em] text-slate-500">Current selection</p>
+        <h1 className="mt-2 text-3xl font-bold uppercase tracking-tight md:text-4xl">Your cart</h1>
 
         {lines.length === 0 ? (
-          <div className="mt-14 rounded-2xl border border-white/[0.08] bg-[#121212] px-8 py-16 text-center">
-            <p className="text-white/55">Your basket is empty.</p>
-            <Link to="/catalog" className="mt-6 inline-block text-sm font-black uppercase tracking-wider hover:underline" style={{ color: PL.red }}>
+          <div className="mt-14 rounded-2xl border px-8 py-16 text-center shadow-sm" style={cardStyle}>
+            <p className="text-slate-600">Your cart is empty.</p>
+            <Link to="/catalog" className="mt-6 inline-block text-sm font-bold uppercase tracking-wider hover:underline" style={{ color: PL.red }}>
               Continue shopping →
             </Link>
           </div>
@@ -71,8 +71,8 @@ export default function Cart() {
               {lines.map((line) => (
                 <div
                   key={line.id}
-                  className="relative flex flex-col gap-4 rounded-2xl border border-white/[0.08] p-4 sm:flex-row sm:items-stretch sm:p-5"
-                  style={{ backgroundColor: card }}
+                  className="relative flex flex-col gap-4 rounded-2xl border p-4 shadow-sm sm:flex-row sm:items-stretch sm:p-5"
+                  style={cardStyle}
                 >
                   <button
                     type="button"
@@ -80,7 +80,7 @@ export default function Cart() {
                       removeLine(line.id)
                       showToast(`${line.name} removed`, 'info')
                     }}
-                    className="absolute right-4 top-4 text-white/50 hover:text-white sm:right-5 sm:top-5"
+                    className="absolute right-4 top-4 text-slate-400 hover:text-red-600 sm:right-5 sm:top-5"
                     aria-label="Remove"
                   >
                     <IconTrash />
@@ -88,7 +88,7 @@ export default function Cart() {
 
                   <Link
                     to={line.id ? `/catalog/${line.id}` : '/catalog'}
-                    className="block h-32 w-full shrink-0 overflow-hidden rounded-xl bg-black sm:h-36 sm:w-36"
+                    className="block h-32 w-full shrink-0 overflow-hidden rounded-xl bg-slate-100 sm:h-36 sm:w-36"
                   >
                     <ProductImage
                       src={line.image_url || line.image}
@@ -98,14 +98,12 @@ export default function Cart() {
                   </Link>
 
                   <div className="min-w-0 flex-1 pr-8 sm:pr-10">
-                    <h2 className="text-sm font-black uppercase tracking-wide text-white md:text-base">{line.name}</h2>
-                    <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-white/40">
-                      SKU {line.sku}
-                    </p>
-                    <div className="mt-5 inline-flex items-center rounded-full border border-white/15 bg-black/60 px-1 py-1">
+                    <h2 className="text-sm font-bold uppercase tracking-wide md:text-base">{line.name}</h2>
+                    <p className="mt-1 text-[10px] font-bold uppercase tracking-wider text-slate-500">SKU {line.sku}</p>
+                    <div className="mt-5 inline-flex items-center rounded-full border px-1 py-1" style={{ borderColor: PL.border, backgroundColor: PL.peachSidebar }}>
                       <button
                         type="button"
-                        className="flex h-9 w-9 items-center justify-center rounded-full text-lg text-white/70 transition hover:bg-white/10"
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-lg text-slate-600 transition hover:bg-white"
                         onClick={() => setQuantity(line.id, line.quantity - 1)}
                         aria-label="Decrease"
                       >
@@ -114,7 +112,7 @@ export default function Cart() {
                       <span className="min-w-[2rem] text-center text-sm font-bold tabular-nums">{line.quantity}</span>
                       <button
                         type="button"
-                        className="flex h-9 w-9 items-center justify-center rounded-full text-lg text-white/70 transition hover:bg-white/10"
+                        className="flex h-9 w-9 items-center justify-center rounded-full text-lg text-slate-600 transition hover:bg-white"
                         onClick={() => setQuantity(line.id, line.quantity + 1)}
                         aria-label="Increase"
                       >
@@ -123,9 +121,9 @@ export default function Cart() {
                     </div>
                   </div>
 
-                  <div className="flex flex-row items-end justify-between border-t border-white/[0.06] pt-4 sm:flex-col sm:border-0 sm:pt-0">
+                  <div className="flex flex-row items-end justify-between border-t pt-4 sm:flex-col sm:border-0 sm:pt-0" style={{ borderColor: PL.border }}>
                     <div className="text-right">
-                      <p className="text-[9px] font-bold uppercase tracking-wider text-white/40">Unit price</p>
+                      <p className="text-[9px] font-bold uppercase tracking-wider text-slate-500">Unit price</p>
                       <p className="mt-1 text-xl font-bold tabular-nums md:text-2xl" style={{ color: PL.red }}>
                         {formatUsd(line.unitPrice)}
                       </p>
@@ -136,41 +134,41 @@ export default function Cart() {
             </div>
 
             <div className="space-y-6 lg:col-span-5 xl:col-span-4">
-              <div className="rounded-2xl border border-white/[0.08] p-6 md:p-8" style={{ backgroundColor: card }}>
-                <h2 className="text-sm font-black uppercase tracking-[0.2em] text-white">Order summary</h2>
+              <div className="rounded-2xl border p-6 shadow-sm md:p-8" style={cardStyle}>
+                <h2 className="text-sm font-bold uppercase tracking-[0.2em]">Order summary</h2>
                 <dl className="mt-6 space-y-4 text-sm">
                   <div className="flex justify-between gap-4">
-                    <dt className="text-white/50">Subtotal</dt>
-                    <dd className="font-semibold tabular-nums text-white">{formatUsd(subtotal)}</dd>
+                    <dt className="text-slate-500">Subtotal</dt>
+                    <dd className="font-semibold tabular-nums">{formatUsd(subtotal)}</dd>
                   </div>
                   <div className="flex justify-between gap-4">
-                    <dt className="text-white/50">Shipping</dt>
+                    <dt className="text-slate-500">Shipping</dt>
                     <dd className="font-bold uppercase tracking-wide" style={{ color: PL.red }}>
                       Complimentary
                     </dd>
                   </div>
                   {promoApplied ? (
                     <div className="flex justify-between gap-4">
-                      <dt className="text-white/50">Promo (5%)</dt>
-                      <dd className="font-semibold tabular-nums text-emerald-400">−{formatUsd(discount)}</dd>
+                      <dt className="text-slate-500">Promo (5%)</dt>
+                      <dd className="font-semibold tabular-nums text-emerald-700">−{formatUsd(discount)}</dd>
                     </div>
                   ) : null}
                   <div className="flex justify-between gap-4">
-                    <dt className="text-white/50">Est. tax</dt>
-                    <dd className="font-semibold tabular-nums text-white">{formatUsd(tax)}</dd>
+                    <dt className="text-slate-500">Est. tax</dt>
+                    <dd className="font-semibold tabular-nums">{formatUsd(tax)}</dd>
                   </div>
-                  <div className="border-t border-white/10 pt-5">
-                    <p className="text-[10px] font-bold uppercase tracking-wider text-white/40">Total payable</p>
+                  <div className="border-t pt-5" style={{ borderColor: PL.border }}>
+                    <p className="text-[10px] font-bold uppercase tracking-wider text-slate-500">Total payable</p>
                     <div className="mt-1 flex items-baseline gap-2">
-                      <span className="text-3xl font-black tabular-nums text-white md:text-4xl">{formatUsd(total)}</span>
-                      <span className="text-xs text-white/40">USD</span>
+                      <span className="text-3xl font-bold tabular-nums md:text-4xl">{formatUsd(total)}</span>
+                      <span className="text-xs text-slate-500">USD</span>
                     </div>
                   </div>
                 </dl>
 
                 <Link
                   to="/checkout"
-                  className="mt-8 flex w-full items-center justify-center rounded-xl py-4 text-xs font-black uppercase tracking-[0.2em] text-white transition hover:brightness-110"
+                  className="mt-8 flex w-full items-center justify-center rounded-xl py-4 text-xs font-bold uppercase tracking-[0.2em] text-white transition hover:opacity-95"
                   style={{ backgroundColor: PL.red }}
                 >
                   Proceed to checkout
@@ -178,36 +176,39 @@ export default function Cart() {
 
                 <Link
                   to="/catalog"
-                  className="mt-3 flex w-full items-center justify-center rounded-xl border border-white/25 py-4 text-xs font-black uppercase tracking-[0.15em] text-white transition hover:bg-white/5"
+                  className="mt-3 flex w-full items-center justify-center rounded-xl border py-4 text-xs font-bold uppercase tracking-[0.15em] transition hover:bg-slate-50"
+                  style={{ borderColor: PL.border, color: PL.navy }}
                 >
                   Continue shopping
                 </Link>
 
-                <p className="mt-6 flex items-start justify-center gap-2 text-center text-[9px] font-bold uppercase leading-relaxed tracking-wider text-white/45">
+                <p className="mt-6 flex items-start justify-center gap-2 text-center text-[9px] font-bold uppercase leading-relaxed tracking-wider text-slate-500">
                   <IconShield />
                   <span>Secure encryption — your data is protected by 256-bit SSL.</span>
                 </p>
               </div>
 
-              <div className="rounded-2xl border border-white/[0.06] p-5" style={{ backgroundColor: card }}>
-                <label className="text-[10px] font-black uppercase tracking-[0.25em] text-white/45">Promo code</label>
+              <div className="rounded-2xl border p-5 shadow-sm" style={cardStyle}>
+                <label className="text-[10px] font-bold uppercase tracking-[0.25em] text-slate-500">Promo code</label>
                 <div className="mt-3 flex gap-2">
                   <input
                     type="text"
                     value={promo}
                     onChange={(e) => setPromo(e.target.value)}
-                    placeholder="ENTER CODE"
-                    className="min-w-0 flex-1 rounded-lg border border-white/10 bg-black/60 px-3 py-2.5 text-xs uppercase tracking-wide text-white placeholder:text-white/30 focus:border-red-600/40 focus:outline-none focus:ring-1 focus:ring-red-600/25"
+                    placeholder="SECURLED"
+                    className="min-w-0 flex-1 rounded-lg border px-3 py-2.5 text-xs uppercase tracking-wide focus:border-red-300 focus:outline-none focus:ring-2 focus:ring-red-500/20"
+                    style={{ borderColor: PL.border, backgroundColor: PL.peachSidebar, color: PL.navy }}
                   />
                   <button
                     type="button"
                     onClick={applyPromo}
-                    className="shrink-0 rounded-lg border border-white/15 bg-white/[0.06] px-4 py-2.5 text-xs font-black uppercase tracking-wide text-white transition hover:bg-white/10"
+                    className="shrink-0 rounded-lg border px-4 py-2.5 text-xs font-bold uppercase tracking-wide transition hover:bg-slate-50"
+                    style={{ borderColor: PL.border, color: PL.navy }}
                   >
                     Apply
                   </button>
                 </div>
-                {promoApplied ? <p className="mt-2 text-xs text-emerald-400/90">Promo applied.</p> : null}
+                {promoApplied ? <p className="mt-2 text-xs text-emerald-700">Promo applied.</p> : null}
               </div>
             </div>
           </div>
